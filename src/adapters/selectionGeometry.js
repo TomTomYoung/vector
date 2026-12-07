@@ -1,5 +1,20 @@
 import {selectionPixelSize,regionContains,intersectBounds,expandBounds,pointBoxDistance} from '../model/selectionRegion.js';
 
+const drawable = 'path,line,rect,circle,ellipse,polygon,polyline,text,image,use';
+const decorations = ['data-vector-selected', 'data-vector-highlight', 'data-vector-selection-candidate'];
+
+export function withArtworkStyles(canvas, read) {
+  const removed = [];
+  for (const el of canvas.querySelectorAll(decorations.map(attr => '[' + attr + ']').join(','))) {
+    for (const attr of decorations) if (el.hasAttribute(attr)) {
+      removed.push([el, attr, el.getAttribute(attr)]);
+      el.removeAttribute(attr);
+    }
+  }
+  try { return read(); }
+  finally { for (const [el, attr, value] of removed) el.setAttribute(attr, value); }
+}
+
 const tileSize=256, maxPixels=16_777_216;
 const paint = (value,opacity) => value!=='none' && value!=='transparent' && Number(opacity)>0 && !/rgba\([^)]*,\s*0\s*\)$/.test(value);
 const transformed = (p,m) => ({x:m.a*p.x+m.c*p.y+m.e,y:m.b*p.x+m.d*p.y+m.f});
@@ -128,11 +143,23 @@ export function createSelectionGeometry({canvas,canSelect}, rendered = null) {
   return {
     id:'canvas-coverage',algorithm:'Canvas Path2Dの塗り・線の被覆判定（0.25 CSS px）。なげなわは偶奇規則。',
     snapshot(elements, request) {
-      // Selection dashes are decoration; restore original paint while reading computed styles.
       for(const [d,key] of cachedTiles)d.tiles.delete(key);cachedTiles.length=0;
-      const selected=[...canvas.querySelectorAll('[data-vector-selected]')];selected.forEach(e=>e.removeAttribute('data-vector-selected'));
-      try{return elements.map(element=>({element,parts:[element,...element.querySelectorAll('path,line,rect,circle,ellipse,polygon,polyline,text,image,use')].filter((e,i,a)=>a.indexOf(e)===i).map(el=>describe(el, request)).filter(Boolean)}));}
-      finally{selected.forEach(e=>e.setAttribute('data-vector-selected',''));}
+      function collect(el, parts) {
+        if (el.matches(drawable) || rendered?.supports(el)) {
+          const part = describe(el, request);
+          if (part) parts.push(part);
+          return;
+        }
+        for (const child of el.children) collect(child, parts);
+      }
+      return withArtworkStyles(canvas, () => {
+        const units = rendered?.pickTarget ? [...new Set(elements.map(rendered.pickTarget))] : elements;
+        return units.map(element => {
+          const parts = [];
+          collect(element, parts);
+          return {element, parts};
+        });
+      });
     },
     pick(items,p,radius) {
       // Reverse document order resolves direct hits and equal-distance ties to the frontmost object.

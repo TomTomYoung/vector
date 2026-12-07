@@ -1,10 +1,25 @@
-import {createSelectionGeometry} from './selectionGeometry.js';
+import {createSelectionGeometry, withArtworkStyles} from './selectionGeometry.js';
 import {expandBounds, intersectBounds, selectionPixelSize} from '../model/selectionRegion.js';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 const xlink = 'http://www.w3.org/1999/xlink';
 const hrefOf = el => el.getAttribute('href') ?? el.getAttributeNS(xlink, 'href') ?? '';
-const supports = el => el.matches('image, use');
+const effectGroup = 'g, svg, a, switch, text';
+const hasEffect = style => style.clipPath !== 'none' || style.maskImage !== 'none' || style.filter !== 'none';
+function supports(el) {
+  if (el.matches('image,use')) return true;
+  if (el.getScreenCTM && hasEffect(getComputedStyle(el))) return true;
+  return el.localName === 'text' && [...el.querySelectorAll('tspan,textPath')].some(span => hasEffect(getComputedStyle(span)));
+}
+
+// A group effect composites all its children against a single bounding box / SourceGraphic.
+function pickTarget(canvas, element) {
+  let target = element;
+  for (let node = element; node && node !== canvas; node = node.parentElement) {
+    if (node.matches(effectGroup) && supports(node)) target = node;
+  }
+  return target;
+}
 
 // A viewport-sized, transparent SVG image retains percentage lengths and symbol viewBoxes.
 // Its pixel coordinates are mapped back to client coordinates independently of CSS zoom/pan.
@@ -30,7 +45,7 @@ function viewportOf(canvas) {
 }
 
 function localReference(canvas, href) {
-  if (!href.startsWith('#')) throw Error('別ファイルの use 参照には対応していません。');
+  if (!href.startsWith('#')) throw Error('別ファイルのSVG定義への参照には対応していません。');
   const id = decodeURIComponent(href.slice(1));
   return id ? canvas.querySelector('#' + CSS.escape(id)) : null;
 }
@@ -66,8 +81,16 @@ async function embedImage(source, copy, signal) {
   copy.setAttribute('href', embedded);
 }
 
-async function isolatedImage(canvas, element, viewport, signal) {
-  signal?.throwIfAborted();
+// Computed CSS serializes url() with quotes. A same-document reference must still
+// point to the copied definition after the SVG moves to a new blob URL.
+const urlToken = /url\((?:"([^"]*)"|'([^']*)'|([^)]*))\)/gi;
+function fragmentOf(source, href) {
+  if (href.startsWith('#')) return href;
+  const url = new URL(href, source.baseURI);
+  return url.hash && url.href.split('#')[0] === source.ownerDocument.URL.split('#')[0] ? url.hash : null;
+}
+
+function isolatedTree(canvas, element, viewport) {
   const root = canvas.cloneNode(false);
   root.removeAttribute('style');
   root.removeAttribute('transform');
@@ -75,23 +98,38 @@ async function isolatedImage(canvas, element, viewport, signal) {
   root.setAttribute('height', viewport.height);
   const defs = document.createElementNS(svgNS, 'defs');
   root.append(defs);
-  const styles = canvas.querySelectorAll('style');
-  for (const style of styles) defs.append(style.cloneNode(true));
+  for (const style of canvas.querySelectorAll('style')) defs.append(style.cloneNode(true));
+
   const references = new Set(), images = [];
+  function reference(source, href) {
+    const fragment = fragmentOf(source, href);
+    const target = localReference(canvas, fragment ?? href);
+    if (target) references.add(target);
+    return fragment;
+  }
   function copyNode(source, deep) {
     const copy = source.cloneNode(false);
-    for (const attr of ['data-vector-selected','data-vector-highlight','data-vector-selection-candidate']) copy.removeAttribute(attr);
-    if (source.localName === 'image') images.push([source, copy]);
-    if (source.localName === 'use' && hrefOf(source)) {
-      const target = localReference(canvas, hrefOf(source));
-      if (target) references.add(target);
+    const style = getComputedStyle(source);
+    for (const property of ['clip-path', 'mask-image', 'filter', 'fill', 'stroke', 'marker-start', 'marker-mid', 'marker-end']) {
+      const value = style.getPropertyValue(property);
+      if (!value.includes('url(') && !(value !== 'none' && ['clip-path', 'filter'].includes(property))) continue;
+      const local = value.replace(urlToken, (_, quoted, single, bare) =>
+        'url("' + reference(source, quoted ?? single ?? bare.trim()) + '")');
+      copy.style.setProperty(property, local, 'important');
+    }
+    const href = hrefOf(source);
+    if (source.localName === 'image' || (source.localName === 'feImage' && href && !fragmentOf(source, href))) {
+      images.push([source, copy]);
+    } else if (href && source.matches('use,feImage,pattern,linearGradient,radialGradient,filter')) {
+      copy.setAttribute('href', reference(source, href));
     }
     if (deep) for (const child of source.childNodes) {
+      // Definitions are copied on demand, even when nested inside the selected group.
+      if (child.nodeType === Node.ELEMENT_NODE && child.matches('defs,style,metadata,symbol,clipPath,mask,filter,pattern,marker,linearGradient,radialGradient')) continue;
       copy.append(child.nodeType === Node.ELEMENT_NODE ? copyNode(child, true) : child.cloneNode());
     }
     return copy;
   }
-  // Preserve authored group transforms, opacity, inherited paint and nested SVG viewports.
   let branch = copyNode(element, true);
   for (let ancestor = element.parentElement; ancestor !== canvas; ancestor = ancestor.parentElement) {
     const group = copyNode(ancestor, false);
@@ -102,11 +140,12 @@ async function isolatedImage(canvas, element, viewport, signal) {
   for (const target of references) {
     if (!root.querySelector('#' + CSS.escape(target.id))) defs.append(copyNode(target, true));
   }
-  // Paint servers can be outside the instance subtree. Copy definitions without painting siblings.
-  const resources = 'linearGradient[id],radialGradient[id],clipPath[id],mask[id],filter[id],pattern[id],marker[id]';
-  for (const resource of canvas.querySelectorAll(resources)) {
-    if (!root.querySelector('#' + CSS.escape(resource.id))) defs.append(resource.cloneNode(true));
-  }
+  return {root, images};
+}
+
+async function isolatedImage(canvas, element, viewport, signal) {
+  signal?.throwIfAborted();
+  const {root, images} = withArtworkStyles(canvas, () => isolatedTree(canvas, element, viewport));
   for (const [source, copy] of images) await embedImage(source, copy, signal);
   signal?.throwIfAborted();
   const xml = new XMLSerializer().serializeToString(root);
@@ -128,19 +167,51 @@ function paintOverflowsBox(el) {
     [s.markerStart, s.markerMid, s.markerEnd].some(marker => marker !== 'none');
 }
 
-function coverageBox(canvas, element) {
-  for (let node = element; node !== canvas; node = node.parentElement) {
-    if (getComputedStyle(node).filter !== 'none') return canvas.getBoundingClientRect();
+// A single SVG filter clips its output to its filter region, including feFlood
+// and displaced pixels. Other filter chains use the viewport as a conservative bound.
+function filterBounds(canvas, element, value) {
+  const viewport = canvas.getBoundingClientRect();
+  const tokens = [...value.matchAll(urlToken)];
+  if (tokens.length !== 1 || tokens[0][0] !== value) return viewport;
+  const [, quoted, single, bare] = tokens[0];
+  const fragment = fragmentOf(element, quoted ?? single ?? bare.trim());
+  const filter = fragment && localReference(canvas, fragment);
+  if (filter?.localName !== 'filter' || hrefOf(filter)) return viewport;
+  const relative = filter.filterUnits.baseVal === SVGUnitTypes.SVG_UNIT_TYPE_OBJECTBOUNDINGBOX;
+  const box = element.getBBox();
+  function length(name, origin, span) {
+    const v = filter[name].baseVal;
+    if (relative && v.unitType === SVGLength.SVG_LENGTHTYPE_PERCENTAGE) return origin + span*v.valueInSpecifiedUnits/100;
+    if (v.unitType === SVGLength.SVG_LENGTHTYPE_NUMBER) return relative ? origin + span*v.value : v.value;
+    if (!relative && v.unitType === SVGLength.SVG_LENGTHTYPE_PX) return v.value;
+    return NaN;
   }
+  const x = length('x', box.x, box.width), y = length('y', box.y, box.height);
+  const w = length('width', 0, box.width), h = length('height', 0, box.height);
+  if (![x,y,w,h].every(Number.isFinite)) return viewport;
+  const matrix = element.getScreenCTM();
+  const corners = [new DOMPoint(x,y), new DOMPoint(x+w,y), new DOMPoint(x,y+h), new DOMPoint(x+w,y+h)]
+    .map(p => p.matrixTransform(matrix));
+  const xs = corners.map(p => p.x), ys = corners.map(p => p.y);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  return intersectBounds(viewport, {x:left, y:top, width:Math.max(...xs)-left, height:Math.max(...ys)-top});
+}
+
+function coverageBox(canvas, element) {
+  const style = getComputedStyle(element);
+  if (style.filter !== 'none') return filterBounds(canvas, element, style.filter);
+  if (element.matches(effectGroup) && [...element.querySelectorAll('*')].some(
+    node => node.localName === 'use' || paintOverflowsBox(node))) return canvas.getBoundingClientRect();
   if (element.localName === 'use') {
     const href = hrefOf(element);
-    const target = href.startsWith('#') && localReference(canvas, href);
-    if (target && (paintOverflowsBox(element) ||
-        [target, ...target.querySelectorAll('*')].some(node => node.localName === 'use' || paintOverflowsBox(node)))) {
+    const fragment = href && fragmentOf(element, href);
+    const target = fragment && localReference(canvas, fragment);
+    if (target && [target, ...target.querySelectorAll('*')].some(node => node.localName === 'use' || paintOverflowsBox(node))) {
       // getBBox omits cap/join, marker and filter extents on use instances.
       return canvas.getBoundingClientRect();
     }
   }
+  if (paintOverflowsBox(element)) return canvas.getBoundingClientRect();
   return element.getBoundingClientRect();
 }
 
@@ -169,7 +240,8 @@ function describe(canvas, element) {
 
 export function createRenderedSelectionGeometry(options) {
   const gestures = new WeakMap();
-  const geometry = createSelectionGeometry(options, {supports, describe(el, {signal} = {}) {
+  const editingUnit = el => pickTarget(options.canvas, el);
+  const geometry = createSelectionGeometry(options, {supports, pickTarget:editingUnit, describe(el, {signal} = {}) {
     if (!signal) return describe(options.canvas, el);
     if (!gestures.has(signal)) gestures.set(signal, new WeakMap());
     const parts = gestures.get(signal);
@@ -201,8 +273,9 @@ export function createRenderedSelectionGeometry(options) {
   return {
     ...geometry,
     id:'svg-rendered-coverage',
-    algorithm:'Canvas Path2Dの被覆と、SVG image・use の描画アルファを0.25 CSS pxで判定。',
-    requiresPaintHit:supports,
+    algorithm:'Canvas Path2Dの被覆と、SVG画像・参照・クリップ・マスク・フィルターの描画アルファを0.25 CSS pxで判定。',
+    requiresPaintHit:el => supports(editingUnit(el)),
+    pickTarget:editingUnit,
     pick(items, point, radius, request = {}) {
       const box = expandBounds({x:point.x, y:point.y, width:0, height:0}, radius + selectionPixelSize);
       return prepared(items, box, false, request, ready => geometry.pick(ready, point, radius));
