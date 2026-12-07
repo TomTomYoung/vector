@@ -425,15 +425,22 @@ class SelectTool extends BaseTool {
 
     const point = {x:event.clientX, y:event.clientY};
     const native = event.target !== this.canvas && this.canSelect(event.target);
-    if (native && !this.selectionGeometry.requiresPaintHit?.(event.target)) {
-      this.beginObjectDrag(this.selectionTarget(event.target), isMultiSelect, this.currentPoint);
-      return;
-    }
-
     const controller = new AbortController();
     try {
-      const items = this.selectionGeometry.snapshot(this.getSelectionCandidates(false), {signal:controller.signal});
-      const target = this.selectionGeometry.pick(items, point, this.selectionOptions.radius, {signal:controller.signal});
+      const nativeTarget = native && this.clickTarget(event.target);
+      const trusted = nativeTarget && !this.selectionGeometry.requiresPaintHit?.(event.target) &&
+        !this.selectionGeometry.requiresPaintHit?.(nativeTarget);
+      // Filter output may cover an ordinary native target well outside the source path.
+      // Only a direct painted hit in front can displace that native hit.
+      const candidates = this.getSelectionCandidates(false, trusted ? nativeTarget : null);
+      const request = {signal:controller.signal};
+      const fallback = trusted ? nativeTarget : null;
+      let target = fallback;
+      if (candidates.length) {
+        const items = this.selectionGeometry.snapshot(candidates, request);
+        const hit = this.selectionGeometry.pick(items, point, trusted ? 0 : this.selectionOptions.radius, request);
+        target = hit?.then ? hit.then(el => el ?? fallback) : hit ?? fallback;
+      }
       if (target?.then) {
         const down = {...this.currentPoint};
         this.startMarqueeSelection(point, isMultiSelect, controller);
@@ -791,9 +798,23 @@ class SelectTool extends BaseTool {
     const status=document.querySelector('[data-selection-status]');if(status)status.textContent=message;
   }
 
-  getSelectionCandidates(area=true) {
-    const elements=area?[...this.canvas.children]:[...this.canvas.querySelectorAll('path,line,rect,circle,ellipse,polygon,polyline,text,image,use')];
-    return [...new Set(elements.filter(el=>this.canSelect(el)).map(el=>this.selectionTarget(el)))].filter(el=>this.canSelect(el));
+  clickTarget(el) {
+    return this.selectionTarget(this.selectionGeometry.pickTarget?.(el) ?? el);
+  }
+
+  getSelectionCandidates(area=true, above=null) {
+    if (area) return [...this.canvas.children].filter(el => this.canSelect(el));
+    const geometry = this.selectionGeometry;
+    if (above && !geometry.requiresPaintHit) return [];
+    const candidates = new Set();
+    for (const el of this.canvas.querySelectorAll('g,svg,a,switch,path,line,rect,circle,ellipse,polygon,polyline,text,image,use')) {
+      if (above && !(above.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      if ((above || el.matches('g,svg,a,switch')) && !geometry.requiresPaintHit?.(el)) continue;
+      if (!this.canSelect(el)) continue;
+      const target = this.clickTarget(el);
+      if (target !== above && (el === target || this.canSelect(target))) candidates.add(target);
+    }
+    return [...candidates];
   }
 
   clearSelectionPreview() {
@@ -837,7 +858,7 @@ class SelectTool extends BaseTool {
     return records.some(record => {
       const el = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
       if (el?.closest(DrawingDocument.helpers)) return false;
-      if (record.type === 'attributes') return !['data-vector-selection-candidate','data-vector-selected'].includes(record.attributeName);
+      if (record.type === 'attributes') return !['data-vector-selection-candidate','data-vector-selected','data-vector-highlight'].includes(record.attributeName);
       if (record.type !== 'childList') return true;
       return [...record.addedNodes, ...record.removedNodes].some(node => !node.matches?.(DrawingDocument.helpers));
     });
@@ -905,7 +926,10 @@ class SelectTool extends BaseTool {
       if (!current()) return;
       this.clearSelectionPreview();
       this.selectionCandidatesPreview = candidates.filter(el => el.isConnected && this.canSelect(el));
-      this.selectionCandidatesPreview.forEach(el => el.setAttribute('data-vector-selection-candidate',''));
+      for (const el of this.selectionCandidatesPreview) {
+        const filtered = getComputedStyle(el).filter !== 'none';
+        el.setAttribute('data-vector-selection-candidate', filtered ? 'filtered' : '');
+      }
       if (this.marqueeReleased) this.finalizeMarqueeSelection();
       else this.reportSelection(`${this.selectionCandidatesPreview.length}個の候補${this.marqueeAdditive?'（選択を反転）':''}`);
     };

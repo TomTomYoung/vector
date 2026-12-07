@@ -182,4 +182,146 @@ export async function testRenderedSelection({w, doc, canvas, fixture, selectionS
       assert(requests === 1 && selectionIDs() === '', 'transparent final region wins over prior opaque preview');
     } finally { w.fetch = fetch; }
   });
+  async function clickPaint(x, y, target) {
+    selectionMouse('mousedown',x,y,{},target);
+    selectionMouse('mouseup',x,y,{},target);
+    await wait(() => !tool.isMarqueeSelecting);
+    return selectionIDs();
+  }
+  await check('Object-bounding-box clip with a nested use selects its visible pixels in all four regions', async () => {
+    await setup('<defs><rect id="unit" x=".25" y=".25" width=".5" height=".5"/>' +
+      '<clipPath id="crop" clipPathUnits="objectBoundingBox"><use href="#unit"/></clipPath></defs>' +
+      '<rect id="art" x="100" y="100" width="40" height="40" clip-path="url(#crop)"/>');
+    assert(await drag([108,108],[132,132]) === 'art', 'contain the clipped portion');
+    assert(await drag([105,105],[121,121]) === '', 'partial containment');
+    tool.setSelectionOptions({shape:'circle',match:'touch'});
+    assert(await drag([100,120],[105,120]) === '', 'circle in clipped margin');
+    assert(await drag([100,120],[115,120]) === 'art', 'circle touches clip');
+    tool.setSelectionOptions({shape:'line'});
+    assert(await drag([90,105],[145,105]) === '', 'line crosses only hidden pixels');
+    assert(await drag([90,120],[145,120]) === 'art', 'line crosses visible pixels');
+    tool.setSelectionOptions({shape:'lasso',match:'contain'});
+    selectionMouse('mousedown',108,108);
+    selectionMouse('mousemove',132,108);
+    selectionMouse('mousemove',132,132);
+    selectionMouse('mouseup',108,132);
+    await wait(() => !tool.isMarqueeSelecting);
+    assert(selectionIDs() === 'art', 'lasso encloses just the clipped pixels');
+  });
+  await check('Luminance and alpha masks preserve holes, faint ink and click radius under zoom', async () => {
+    await setup('<defs><mask id="hole" maskContentUnits="objectBoundingBox">' +
+      '<rect width="1" height="1" fill="white" opacity=".15"/><circle cx=".5" cy=".5" r=".25" fill="black"/></mask></defs>' +
+      '<rect id="under" x="115" y="115" width="10" height="10"/><rect id="art" x="100" y="100" width="40" height="40" mask="url(#hole)"/>');
+    const art = doc.querySelector('#art');
+    assert(await clickPaint(120,120,art) === 'under', 'masked-out native target passes through');
+    assert(await clickPaint(104,120,art) === 'art', 'faint pixels are selectable');
+    const transform = canvas.style.transform;
+    try {
+      canvas.style.transform = 'scale(1.5)';
+      const point = new w.DOMPoint(100,120).matrixTransform(art.getScreenCTM());
+      const engine = tool.selectionGeometry, items = engine.snapshot([art]);
+      assert(await engine.pick(items,{x:point.x-4,y:point.y},5) === art, 'radius in screen pixels');
+      assert(await engine.pick(items,{x:point.x-8,y:point.y},5) === null, 'outside screen radius');
+    } finally { canvas.style.transform = transform; }
+    doc.querySelector('#hole').style.maskType = 'alpha';
+    assert(await clickPaint(120,120,art) === 'art', 'opaque black is visible in an alpha mask');
+  });
+  await check('An ancestor group clip uses the combined bbox through a nested SVG viewBox and transform', async () => {
+    await setup('<defs><clipPath id="left" clipPathUnits="objectBoundingBox"><rect width=".5" height="1"/></clipPath></defs>' +
+      '<svg id="outer" x="60" y="80" width="240" height="60" viewBox="0 0 120 30"><g id="pair" transform="translate(5 0)" clip-path="url(#left)">' +
+      '<rect id="one" x="5" y="5" width="20" height="20"/><rect x="85" y="5" width="20" height="20"/></g></svg>');
+    assert(await drag([75,85],[125,135]) === 'outer', 'range contains all surviving paint of the outer object');
+    tool.setSelectionOptions({match:'touch'});
+    assert(await drag([225,85],[280,135]) === '', 'second child is entirely clipped using the group bbox');
+    const one = doc.querySelector('#one');
+    assert(await clickPaint(115,105,one) === 'pair', 'click selects the composited pair');
+    const engine = tool.selectionGeometry, items = engine.snapshot([one]);
+    const point = new w.DOMPoint(240,105).matrixTransform(canvas.getScreenCTM());
+    assert(items[0].element.id === 'pair' && await engine.pick(items,point,0) === null, 'adapter retains ancestor clip and editing unit');
+  });
+  await check('A displaced filter wins over a native hit underneath, and its cropped output determines containment', async () => {
+    await setup('<defs><filter id="shift" filterUnits="userSpaceOnUse" x="130" y="90" width="24" height="40">' +
+      '<feOffset dx="40"/></filter></defs>' +
+      '<rect id="under" x="140" y="100" width="40" height="20"/><rect id="art" x="100" y="100" width="20" height="20" filter="url(#shift)"/>');
+    const under = doc.querySelector('#under'), art = doc.querySelector('#art');
+    assert(await clickPaint(145,110,under) === 'art', 'shifted paint is in front of the native hit');
+    assert(await clickPaint(158,110,under) === 'under', 'filter region crops offset paint');
+    assert(await clickPaint(110,110,art) === '', 'vacated source geometry passes through');
+    assert(await drag([138,98],[156,122]) === 'art', 'contain only the final filter output');
+  });
+  await check('Group SourceGraphic combines siblings before filtering and blurs outside its geometry bbox', async () => {
+    await setup('<defs><filter id="overlap" x="-100%" y="-100%" width="300%" height="300%">' +
+      '<feOffset dx="60"/><feComposite in2="SourceGraphic" operator="in"/><feGaussianBlur stdDeviation="3"/></filter></defs>' +
+      '<g id="group" filter="url(#overlap)"><rect x="80" y="100" width="20" height="20"/>' +
+      '<rect x="140" y="100" width="20" height="20"/></g>', {match:'touch'});
+    assert(await drag([65,95],[99,125]) === '', 'unshifted left child contributes no output');
+    assert(await drag([150,87],[152,98]) === 'group', 'blur paints above the group bbox');
+    tool.setSelectionOptions({match:'contain'});
+    assert(await drag([120,80],[180,140]) === 'group', 'one composited result is contained');
+  });
+  await check('An image reached through a mask is embedded and its pending selection cancels on definition edits', async () => {
+    await setup('<defs><mask id="unused"><image href="unused-broken.png"/></mask><mask id="photo" mask-type="alpha">' +
+      '<use href="#photoSource"/></mask><image id="photoSource" x="100" y="100" width="40" height="40" href="deferred-mask.png"/></defs>' +
+      '<rect id="keep" x="20" y="20" width="10" height="10"/><rect id="art" x="100" y="100" width="40" height="40" mask="url(#photo)"/>');
+    tool.selectObject(doc.querySelector('#keep'));
+    const fetch = w.fetch;
+    let release, signal, unused = 0;
+    w.fetch = (url, options) => {
+      if (String(url).endsWith('unused-broken.png')) unused++;
+      if (!String(url).endsWith('deferred-mask.png')) return fetch.call(w,url,options);
+      signal = options.signal;
+      return new Promise(resolve => {release = async () => resolve(await fetch.call(w,png));});
+    };
+    try {
+      selectionDrag([105,105],[135,135]);
+      await wait(() => !!release);
+      const source = doc.querySelector('#photoSource');
+      source.setAttribute('href',png);
+      source.setAttribute('x','110');
+      await release();
+      await wait(() => !tool.isMarqueeSelecting);
+      assert(signal.aborted && selectionIDs() === 'keep', 'pending release canceled atomically');
+      assert(await drag([118,108],[142,132]) === 'art', 'next gesture uses the changed mask');
+      assert(unused === 0, 'unused mask image is never fetched');
+    } finally { w.fetch = fetch; }
+  });
+  await check('SVG stylesheet clip, mask and filter compose on a transformed path and keep the authored filter during preview', async () => {
+    await setup('<style>.cut { clip-path:url(#crop); mask:url(#stripe); filter:url(#move) }</style><defs>' +
+      '<filter id="move" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><feOffset dx="40"/></filter>' +
+      '<clipPath id="crop"><rect x="52" y="10" width="14" height="20"/></clipPath>' +
+      '<mask id="stripe" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="80">' +
+      '<rect x="10" y="16" width="100" height="8" fill="white"/></mask></defs>' +
+      '<path id="art" class="cut" transform="translate(100 80)" d="M10 10h20v20H10Z"/>');
+    const art = doc.querySelector('#art');
+    assert(await drag([150,94],[168,106]) === 'art', 'contains only the intersection after displacement');
+    tool.deselectObject();
+    tool.setSelectionOptions({match:'touch'});
+    assert(await drag([142,97],[150,102]) === '', 'clip removes the left edge');
+    assert(await drag([154,87],[160,93]) === '', 'mask removes the upper edge');
+    const filter = w.getComputedStyle(art).filter;
+    selectionMouse('mousedown',147,94);
+    selectionMouse('mousemove',169,107);
+    await wait(() => art.hasAttribute('data-vector-selection-candidate'));
+    assert(w.getComputedStyle(art).filter === filter, 'preview preserves the displaced output');
+    key('Escape');
+    assert(!selectionIDs() && !art.hasAttribute('data-vector-selection-candidate'), 'cancel preserves the previous selection');
+  });
+  await check('An empty mask and a source-free filter select solely by painted output', async () => {
+    await setup('<defs><mask id="clear"/><filter id="inkOnly" filterUnits="userSpaceOnUse" x="120" y="110" width="20" height="10">' +
+      '<feFlood flood-color="blue"/></filter></defs><rect id="hidden" x="90" y="90" width="60" height="50" mask="url(#clear)"/>' +
+      '<rect id="ink" x="30" y="30" width="10" height="10" fill="none" filter="url(#inkOnly)"/>');
+    assert(await drag([80,80],[160,150]) === 'ink', 'transparent mask has no paint, flood is contained');
+    assert(await drag([25,25],[45,45]) === '', 'unpainted source bounds do not count');
+  });
+  await check('Filter feImage embeds a referenced PNG and measures the alpha of its own viewport', async () => {
+    const url = w.URL.createObjectURL(await (await w.fetch(png)).blob());
+    try {
+      await setup('<defs><filter id="picture" filterUnits="userSpaceOnUse" x="90" y="90" width="60" height="60">' +
+        '<feImage href="' + url + '" x="100" y="100" width="40" height="40"/></filter></defs>' +
+        '<circle id="art" cx="25" cy="25" r="5" filter="url(#picture)"/>');
+      assert(await drag([108,108],[132,132]) === 'art', 'contain the PNG pixels away from the source circle');
+      tool.setSelectionOptions({match:'touch'});
+      assert(await drag([102,102],[106,106]) === '', 'feImage transparent margin');
+    } finally { w.URL.revokeObjectURL(url); }
+  });
 }

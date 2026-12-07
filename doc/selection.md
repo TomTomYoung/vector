@@ -14,7 +14,7 @@ Esc、フォーカス喪失、ポインター取消、ツール切替、表示�
 
 GUIの標準判定は [renderedSelectionGeometry.js](../src/adapters/renderedSelectionGeometry.js) の `createRenderedSelectionGeometry`、共通のタイル走査と通常図形の判定は [selectionGeometry.js](../src/adapters/selectionGeometry.js)、範囲生成・距離・偶奇判定は [selectionRegion.js](../src/model/selectionRegion.js)、イベント処理と補助SVGは [SelectTool.js](../src/tools/SelectTool.js) です。
 
-通常図形のクリックはブラウザーがヒットした図形を優先します。image・use が手前にある場合は、透明部分の背後も含めて描画順に直接ヒットを調べます。空白では各図形のPath2Dに対する直接の塗り・ストローク判定を先に行い、直接ヒットがなければ半径内の描画領域までの距離を比較します。距離差が格子の対角長（約0.35px）以内なら同順位として前面の図形を優先します。ロック／非表示レイヤー、非表示・不透明度0の要素、定義・補助要素は候補から除外します。点群・三角形分割等は既存の編集単位であるグループを選びます。通常のグループは従来どおり範囲選択では全体、直接クリックでは子要素を対象とします。
+通常図形をクリックしたときは、ブラウザーがヒットした図形よりも前面にある画像・use・効果付き図形の描画画素を先に調べます。例えば、手前の図形が落とす影に画素があればその図形を、マスクの穴をクリックすればそこから見える図形を選びます。空白では各図形のPath2Dに対する直接の塗り・ストローク判定を先に行い、直接ヒットがなければ半径内の描画領域までの距離を比較します。距離差が格子の対角長（約0.35px）以内なら同順位として前面の図形を優先します。ロック／非表示レイヤー、非表示・不透明度0の要素、定義・補助要素は候補から除外します。点群・三角形分割等は既存の編集単位であるグループを選びます。通常のグループは従来どおり範囲選択では全体、直接クリックでは子要素を対象とします。
 
 計算用のCanvas 2DへSVGの線・塗りを写し、1/4 CSS pxの格子で被覆を比較します。境界箱は処理範囲の絞り込みに用い、最終判定は描画領域で行います。線幅、線端、結合、破線、fill-rule、複数サブパス、円弧・ベジェ、親を含むアフィン変換、図面のviewBoxとズームを反映します。通常の文字は文字位置・回転とフォントをCanvasへ写します。通常線のnon-scaling-strokeにも対応します。選択用の点線装飾を一時的に外して元の線の設定を読み、判定後に装飾を戻します。
 
@@ -32,9 +32,15 @@ GUIの標準判定は [renderedSelectionGeometry.js](../src/adapters/renderedSel
 
 デコード・タイルの再利用単位は1回のポインター操作です。移動中は最新の領域だけを反映し、ボタンを離した後も最終位置での判定完了を待ちます。Esc、フォーカス喪失、ポインター取消、ツール変更、新しい操作は待機中の取得を取り消します。SVGの要素・参照先の属性、子要素や文字列が変わった場合も監視して取り消します。表示の行列を確定直前に照合します。ロード済み画素は次の操作に持ち越しません。
 
-### 特殊効果へ広げる条件
+### クリップ・マスク・フィルター
 
-通常図形のclipPath・mask・filter・markerは引き続き基本形状で判定します。画像・useで図面内の定義が一緒に描かれる場合もありますが、特殊効果全般の対応は未検証です。対象を広げるには、参照先の依存関係（クリップ内のuse、mask内の外部画像など）、座標系（objectBoundingBox／userSpaceOnUse）、フィルター出力・マーカー・祖先クリップを含む描画限界を扱う必要があります。グループ効果では編集単位全体を一緒に描画し、透明穴・ぼかしの外縁・親クリップを実表示と照合します。別SVGファイルのuse、文書外のCSS、アニメーション、Webフォントの読込・変更、背景依存の合成も追加検証の対象です。
+図形の `clip-path`、`mask`、`filter` を適用した結果を画像・useと同じタイルで判定します。クリップで消えた部分や輝度マスクの黒い穴はクリックを通し、アルファマスクでは不透明な黒にもヒットします。ぼかしの縁、オフセットで元の輪郭から離れた画素、`feFlood` で新たに塗られた部分も対象です。完全包含には描画画素が少なくとも一つ必要です。すべて透明なら範囲で囲んでも選ばれません。
+
+グループに効果をかけた場合は全子要素を一緒に描画します。例えば、離れた二つの矩形を含むグループを `objectBoundingBox` の左半分でクリップすると、両方を合わせた幅が基準になります。フィルターの `SourceGraphic` にも全子要素の合成結果を渡します。クリックや近傍選択では、その位置を含む最も外側の効果付きグループが編集単位になります。さらに外側に通常のグループがある場合、ドラッグ範囲では従来どおりその全体を選びます。
+
+分離描画には祖先の変換、入れ子のSVGの `viewBox`、図面内のスタイルと参照先を写します。クリップ内のuse、マスク内の画像、フィルターの `feImage` など、使われた参照を順にたどります。クリップ・マスク・フィルターの領域と内容の座標系はSVG描画器が解決します。単独のSVGフィルターではフィルター領域の四隅を画面座標へ写して走査を絞ります。フィルターの連鎖や、領域を安全に絞れない単位・描画では図面のビューポートまで調べます。候補表示中も元のフィルターを維持します。
+
+判定の範囲は図面のビューポート内です。独立した編集対象どうしの重なりは、クリックでは描画順、範囲選択では各対象の描画画素で扱います。背景の別オブジェクトを入力に使う合成、文書外のスタイルシート全体の再現、アニメーションやWebフォントの時刻同期、エディターのルートSVG全体に対する効果は対象外です。別ファイル内のクリップ・マスク・フィルター定義を参照すると、その操作を取り消して理由を表示します。markerだけを付けた通常図形は従来のPath2D判定です。
 
 1回の判定で走査する上限は16,777,216画素、なげなわの入力点は8,192点です。超過時には結果を部分確定せず取り消し、プロパティに理由を表示します。範囲を狭める／図面表示を縮小すると負荷を減らせます。
 
@@ -42,7 +48,7 @@ GUIの標準判定は [renderedSelectionGeometry.js](../src/adapters/renderedSel
 
 [selectionPreferences.js](../src/adapters/selectionPreferences.js) が半径・形状・判定条件を操作設定として保存します。SVGの図形属性、作図の方式設定、文書プリセット、Undoとは独立しています。保存先は `vector:selection:v1:` とアプリのパスです。読込失敗では初期値で起動し、保存失敗では現在の画面の設定を維持して理由を表示します。
 
-埋込時は `vectorEditorOptions.selectionPreferences` で `enabled`・`key`・`storage` を指定できます。`false`で無効です。明示しない場合、既存の `preferences:false` も保存無効として扱います。`selectionGeometry` にファクトリーを渡すことで判定を換装できます。ファクトリーには `{canvas, canSelect}` を渡し、返すオブジェクトは `id`・`algorithm`・`snapshot(elements)`・`pick(items,screenPoint,radius)`・`query(items,region,match)` を実装します。snapshotの各項目は `element` を持ち、pickは要素またはnull、queryは要素の配列を返します。標準方式のpick・queryは画像の読込時にPromiseを返します。追加の最終引数でAbortSignal（signal）を受け取り、queryでは現在の領域かを返すcurrentも利用できます。同期実装も利用できます。ネイティブの直接ヒットを画素で再検査する対象は任意の `requiresPaintHit(element)` で指定できます。従来方式は `selectionGeometry: createSelectionGeometry` で指定できます。処理不能時は例外またはPromiseの拒否で通知します。プロパティには換装後の `algorithm` を表示します。
+埋込時は `vectorEditorOptions.selectionPreferences` で `enabled`・`key`・`storage` を指定できます。`false`で無効です。明示しない場合、既存の `preferences:false` も保存無効として扱います。`selectionGeometry` にファクトリーを渡すことで判定を換装できます。ファクトリーには `{canvas, canSelect}` を渡し、返すオブジェクトは `id`・`algorithm`・`snapshot(elements)`・`pick(items,screenPoint,radius)`・`query(items,region,match)` を実装します。snapshotの各項目は `element` を持ち、pickは要素またはnull、queryは要素の配列を返します。標準方式のpick・queryは画像の読込時にPromiseを返します。追加の最終引数でAbortSignal（signal）を受け取り、queryでは現在の領域かを返すcurrentも利用できます。同期実装も利用できます。ネイティブの直接ヒットを画素で再検査する対象は任意の `requiresPaintHit(element)` で指定できます。クリック時に祖先を編集単位にするアダプターは `pickTarget(element)` でその要素を返します。従来方式は `selectionGeometry: createSelectionGeometry` で指定できます。処理不能時は例外またはPromiseの拒否で通知します。プロパティには換装後の `algorithm` を表示します。
 
 独立した計算モデル `select` の旧 `bounds/candidates` APIは互換性のため境界箱の完全包含を維持します。GUIの精密なヒット処理は上記アダプターが担当します。計算機能数122・GUIツール数31は変わりません。
 
@@ -62,4 +68,5 @@ GUIの標準判定は [renderedSelectionGeometry.js](../src/adapters/renderedSel
 
 [PR #94](https://github.com/TomTomYoung/vector/pull/94) の実装コミット `894f880` に対する [CI 44120490546](https://github.com/TomTomYoung/vector/actions/runs/44120490546) で、Node 356件・実Chrome 270件が全て成功しました。新規分はNode 6件・ブラウザー13件です。最初の検証で数値欄の確定イベント、近傍同距離の扱い、SVGMatrixの文字列化に依存した枠表示・倍率変更検知を確認・修正し、枠の画面行列そのものを回帰検査へ追加しています。ローカルChromiumはソケット制約で起動できないため、ブラウザーの成功記録はGitHub Actionsの実Chromeです。
 
-画像・useの回帰検査は [renderedSelection.mjs](../tests/renderedSelection.mjs) です。実エディターで透明／有色画素、4形状、変換されたsymbol、参照変更、外部画像の失敗・再試行、非同期確定・取消を操作します。
+画像・use・クリップ・マスク・フィルターの回帰検査は [renderedSelection.mjs](../tests/renderedSelection.mjs) です。実エディターで透明／有色画素、4形状、変換されたsymbol、参照変更、外部画像の失敗・再試行、非同期確定・取消を操作します。
+グループ境界箱を使うクリップ、輝度／アルファマスク、フィルター出力の移動と切り取り、兄弟図形を合成したぼかし、3効果の併用、参照画像の変更による取消も同じブラウザー試験で検査します。
