@@ -433,7 +433,9 @@ class SelectTool extends BaseTool {
     const controller = new AbortController();
     try {
       const items = this.selectionGeometry.snapshot(this.getSelectionCandidates(false), {signal:controller.signal});
-      const target = this.selectionGeometry.pick(items, point, this.selectionOptions.radius, {signal:controller.signal});
+      const target = this.selectionGeometry.pick(items, point, this.selectionOptions.radius, {
+        signal:controller.signal, nativeTarget:native ? this.selectionTarget(event.target) : null,
+      });
       if (target?.then) {
         const down = {...this.currentPoint};
         this.startMarqueeSelection(point, isMultiSelect, controller);
@@ -552,7 +554,10 @@ class SelectTool extends BaseTool {
     return true;
   }
 
-  selectionTarget(el) {return el?.closest?.('g[data-vector-pointset]')??el;}
+  selectionTarget(el) {
+    const target = this.selectionGeometry.paintTarget?.(el) ?? el;
+    return target?.closest?.('g[data-vector-pointset]') ?? target;
+  }
 
   selectObject(el, addToSelection = false) {
     if (!this.canSelect(el)) return;

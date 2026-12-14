@@ -22,6 +22,7 @@
 import {createSelectionGeometry} from '../adapters/selectionGeometry.js';
 import {createRenderedSelectionGeometry} from '../adapters/renderedSelectionGeometry.js';
 import {createSelectionPreferences} from '../adapters/selectionPreferences.js';
+import {selectionSample} from '../model/selectionSample.js';
 import {makeSelectionRegion} from '../model/selectionRegion.js';
 import {createEditorHost} from "../adapters/editorHost.js";
 import {prepareSplineReferenceBudget} from '../model/splineReferenceBudget.js';
@@ -66,6 +67,7 @@ window.VectorUtils = {
   createRenderedSelectionGeometry,
   createSelectionPreferences,
   makeSelectionRegion,
+  selectionSample,
   createEditorHost,
   readSplineSource,
   prepareSplineReferenceBudget,
