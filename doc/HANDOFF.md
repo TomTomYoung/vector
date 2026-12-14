@@ -1,6 +1,10 @@
 # vector 開発ハンドオフ
 
-更新日: 2026-11-18（日本時間）。前回の公開確認基準は [45c54e0](https://github.com/TomTomYoung/vector/commit/45c54e0a2edd872b9b0d788ff82ea6e9eb06931b)（PR #105）です。今回は極を含むNURBSの枝を選んで複数ノットを一括簡約できるようにしました。
+更新日 2026-12-14（日本時間）
+
+## 図形とグループの描画結果による選択
+
+[作例](https://tomtomyoung.github.io/vector/?example=selection)でマスクの穴、丸い切り抜き、影を試せます。標準の選択判定をclipPath・mask・filter・markerに拡張しました。グループの扱いと制約は [selection.md](selection.md)、回帰検査は [renderedSelection.mjs](../tests/renderedSelection.mjs) にあります。作例と判定コードはaltchan-pagesの解説でも使います。更新時は同サイトのtools/sync_apps.pyでvectorの参照コミットを更新してください。
 
 ## SVG画像の範囲選択（PR #108）
 

@@ -182,4 +182,99 @@ export async function testRenderedSelection({w, doc, canvas, fixture, selectionS
       assert(requests === 1 && selectionIDs() === '', 'transparent final region wins over prior opaque preview');
     } finally { w.fetch = fetch; }
   });
+  const point = (x,y) => new w.DOMPoint(x,y).matrixTransform(canvas.getScreenCTM());
+  async function pick(x,y,radius=0) {
+    const geometry = tool.selectionGeometry;
+    return (await geometry.pick(geometry.snapshot(tool.getSelectionCandidates(false)),point(x,y),radius))?.id ?? '';
+  }
+  async function clickAt(x,y,target) {
+    selectionMouse('mousedown',x,y,{},target);
+    selectionMouse('mouseup',x,y,{},target);
+    await wait(() => !tool.isMarqueeSelecting);
+    return selectionIDs();
+  }
+  await check('Clipped paint, including a local use inside a clipPath, replaces the uncut hit region', async () => {
+    await setup('<defs><rect id="slot" x="112" y="110" width="16" height="20"/>' +
+      '<clipPath id="cut"><use href="#slot"/></clipPath></defs>' +
+      '<rect id="panel" x="100" y="100" width="40" height="40" clip-path="url(#cut)"/>');
+    assert(await pick(104,120,0) === '', 'clipped edge is empty');
+    assert(await pick(110,120,4) === 'panel' && await pick(104,120,4) === '', 'distance to visible edge');
+    assert(await drag([109,107],[131,133]) === 'panel', 'contain all visible pixels only');
+    doc.querySelector('#slot').setAttribute('x','101');
+    assert(await pick(104,120) === 'panel' && await pick(123,120) === '', 'new gesture re-reads clip definitions');
+  });
+  await check('Mask holes pass native clicks to lower objects and ignore empty line crossings', async () => {
+    await setup('<defs><mask id="hole"><rect x="80" y="80" width="80" height="80" fill="white"/>' +
+      '<circle cx="120" cy="120" r="18" fill="black"/></mask></defs>' +
+      '<rect id="under" x="116" y="116" width="8" height="8"/>' +
+      '<circle id="ring" cx="120" cy="120" r="36" mask="url(#hole)"/>', {shape:'line'});
+    const ring=doc.querySelector('#ring');
+    assert(await clickAt(120,120,ring) === 'under', 'hole passes through even on a native SVG target');
+    assert(await clickAt(144,120,ring) === 'ring', 'opaque annulus');
+    tool.deselectObject();
+    assert(await drag([113,110],[127,110]) === '', 'line in the hole');
+    assert(await drag([113,110],[166,110]) === 'ring', 'line reaches rim');
+  });
+  await check('An objectBoundingBox clip applies once to both children of a transformed group', async () => {
+    await setup('<defs><clipPath id="slice" clipPathUnits="objectBoundingBox">' +
+      '<rect width=".5" height="1"/></clipPath></defs>' +
+      '<g transform="translate(100 100) scale(2 1)" id="both" clip-path="url(#slice)">' +
+      '<rect id="first" width="20" height="30"/><rect x="40" width="20" height="30"/></g>');
+    assert(await pick(191,115) === '', 'right sibling clipped as a whole');
+    assert(await clickAt(131,115,doc.querySelector('#first')) === 'both', 'entire clipped group is the editing unit');
+    tool.deselectObject();
+    assert(await drag([97,97],[143,134]) === 'both', 'combined group, no extra child coverage');
+  });
+  await check('An offset filter selects only the output, including pixels outside the original bounds', async () => {
+    await setup('<defs><filter id="shift" x="0" y="0" width="400%" height="100%"><feOffset dx="60"/></filter></defs>' +
+      '<rect id="stamp" x="100" y="100" width="30" height="30" filter="url(#shift)"/>');
+    assert(await pick(111,111) === '', 'source not rendered');
+    assert(await pick(170,111) === 'stamp', 'filter-only extension');
+    assert(await drag([158,98],[192,132]) === 'stamp', 'contain output without source');
+    tool.setSelectionOptions({shape:'circle',match:'touch'});
+    assert(await drag([150,115],[166,115]) === 'stamp', 'circular contact with output');
+  });
+  await check('Nested effects preserve ordinary siblings and include a partially transparent blur fringe', async () => {
+    await setup('<defs><filter id="soft" x="-100%" y="-100%" width="300%" height="300%">' +
+      '<feGaussianBlur stdDeviation="5"/></filter></defs><g id="collection">' +
+      '<g style="filter:url(#soft)"><rect id="square" x="130" y="100" width="20" height="20"/></g>' +
+      '<rect x="90" y="100" width="10" height="20"/></g>');
+    assert(await drag([88,98],[152,122]) === '', 'containment excludes the blurred edge');
+    tool.setSelectionOptions({match:'touch'});
+    assert(await drag([170,105],[154,115]) === 'collection', 'blur visible');
+    assert(await drag([75,97],[93,110]) === 'collection', 'plain sibling visible');
+    assert(await drag([176,105],[196,115]) === '', 'outside blur');
+  });
+  await check('Markers on a zero-height path extend the clickable and selectable stroke', async () => {
+    await setup('<defs><marker id="dot" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" refX="13" refY="13">' +
+      '<circle cx="13" cy="13" r="12"/></marker></defs>' +
+      '<path id="route" d="M100,120 h50" stroke="black" marker-end="url(#dot)"/>');
+    assert(await pick(158,120) === 'route', 'painted marker');
+    assert(await drag([94,117],[152,123]) === '', 'missing marker outside region');
+    assert(await drag([94,103],[165,136]) === 'route', 'including marker');
+  });
+  await check('Filtered output in front of a native target wins only where the two overlap', async () => {
+    await setup('<defs><filter id="shift" x="0" y="0" width="400%" height="100%"><feOffset dx="60"/></filter></defs>' +
+      '<rect id="under" x="150" y="100" width="60" height="30"/>' +
+      '<rect id="stamp" x="100" y="100" width="30" height="30" filter="url(#shift)"/>');
+    const under = doc.querySelector('#under');
+    assert(await clickAt(170,111,under) === 'stamp', 'filter paints above the native target');
+    tool.deselectObject();
+    assert(await clickAt(200,111,under) === 'under', 'uncovered native target');
+    tool.deselectObject();
+    under.parentNode.append(under);
+    assert(await clickAt(170,111,under) === 'under', 'native target in front');
+  });
+  await check('An alpha mask loads its referenced bitmap without decoding unused definitions', async () => {
+    const url = w.URL.createObjectURL(await (await w.fetch(png)).blob());
+    try {
+      await setup('<defs><mask id="unused"><image href="data:image/png;base64,AAAA"/></mask>' +
+        '<image id="frame" x="100" y="100" width="40" height="40" href="' + url + '"/>' +
+        '<mask id="alpha" mask-type="alpha"><use href="#frame"/></mask></defs>' +
+        '<rect id="mat" x="100" y="100" width="40" height="40" style="mask:url(#alpha)"/>');
+      assert(await pick(102,102) === '', 'external transparent margin');
+      assert(await pick(120,120) === 'mat', 'opaque alpha even with black fill');
+      assert(await drag([108,108],[132,132]) === 'mat', 'contain visible pixels without transparent margin');
+    } finally { w.URL.revokeObjectURL(url); }
+  });
 }

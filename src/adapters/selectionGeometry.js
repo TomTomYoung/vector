@@ -131,7 +131,12 @@ export function createSelectionGeometry({canvas,canSelect}, rendered = null) {
       // Selection dashes are decoration; restore original paint while reading computed styles.
       for(const [d,key] of cachedTiles)d.tiles.delete(key);cachedTiles.length=0;
       const selected=[...canvas.querySelectorAll('[data-vector-selected]')];selected.forEach(e=>e.removeAttribute('data-vector-selected'));
-      try{return elements.map(element=>({element,parts:[element,...element.querySelectorAll('path,line,rect,circle,ellipse,polygon,polyline,text,image,use')].filter((e,i,a)=>a.indexOf(e)===i).map(el=>describe(el, request)).filter(Boolean)}));}
+      try {
+        return elements.map(element => {
+          const nodes = rendered?.parts?.(element) ?? [element,...element.querySelectorAll('path,line,rect,circle,ellipse,polygon,polyline,text,image,use')];
+          return {element, parts:nodes.map(el=>describe(el, request)).filter(Boolean)};
+        });
+      }
       finally{selected.forEach(e=>e.setAttribute('data-vector-selected',''));}
     },
     pick(items,p,radius) {
