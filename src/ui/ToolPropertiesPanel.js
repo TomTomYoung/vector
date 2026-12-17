@@ -88,18 +88,11 @@ class ToolPropertiesPanel {
     // ツール名
     const title = document.createElement("h3");
     title.textContent = this.currentTool.getTitle();
-    title.style.cssText = `
-      margin: 0 0 15px 0;
-      padding-bottom: 10px;
-      border-bottom: 2px solid #333;
-      font-size: 18px;
-    `;
     this.panel.appendChild(title);
 
-    // 操作説明セクション
-    this.createInstructionsSection();
-
-    this.createImplementationSection();
+    // 操作中の設定を先に表示し、説明と実装の記録は下部から参照できるようにする。
+    const instructions = this.createInstructionsSection();
+    const methods = this.createImplementationSection();
     if (this.chamferEditor.element) {
       const section = this.createSection('面取りの元データを編集', {emphasize: true});
       section.dataset.chamferEditor = '';this.chamferEditor.render(section);this.panel.append(section);
@@ -127,19 +120,19 @@ class ToolPropertiesPanel {
       this.panel.append(section);
     }
 
-    // 共通プロパティセクション
-    this.createCommonPropertiesSection();
-
-    // ツール固有プロパティセクション
-    this.createToolSpecificPropertiesSection();
-
-    // 選択されたオブジェクトのアフィン変換レイヤーセクション
+    const name = this.toolManager.activeToolName;
+    const appearanceFirst = ['line', 'circle', 'rectangle', 'polygon', 'polyline', 'path'].includes(name);
+    if (appearanceFirst) this.createCommonPropertiesSection();
+    this.createToolSpecificPropertiesSection(methods);
+    if (!appearanceFirst) this.createCommonPropertiesSection();
     this.createTransformLayersSection();
+    this.panel.append(instructions, methods);
   }
 
   createImplementationSection() {
     const host = this.toolManager.host, name = this.currentTool.implementationName ?? this.toolManager.activeToolName;
     const section = this.createSection('実装・アルゴリズム', {emphasize: true});
+    section.id = "methods";
     section.dataset.implementationPanel = name;
     section.style.overflowWrap = 'anywhere';
     const note = document.createElement('p');
@@ -249,7 +242,7 @@ class ToolPropertiesPanel {
       }
       if (selected.length > 10) section.append(document.createTextNode('先頭10図形の記録を表示しています。'));
     }
-    this.panel.append(section);
+    return section;
   }
 
   saveImplementationPreferences() {
@@ -572,10 +565,14 @@ class ToolPropertiesPanel {
     }
 
     if (instructionControls.length > 0) {
-      this.renderInstructionControls(section, instructionControls);
+      const controls = document.createElement("div");
+      controls.className = "input-mode";
+      this.renderInstructionControls(controls, instructionControls);
+      this.panel.append(controls);
     }
 
-    this.panel.appendChild(section);
+    section.id = "instructions";
+    return section;
   }
 
   renderInstructionControls(container, controls) {
@@ -593,6 +590,7 @@ class ToolPropertiesPanel {
               }
             }
           );
+          select.setAttribute("aria-label", control.label);
           group.appendChild(select);
           break;
         }
@@ -643,9 +641,8 @@ class ToolPropertiesPanel {
   }
 
   createCommonPropertiesSection() {
-    const section = this.createSection("オブジェクト生成時共通プロパティ", {
-      emphasize: true,
-    });
+    const section = this.createSection("新しい図形の線と塗り");
+    section.classList.add("appearance");
 
     // 塗りつぶし色
     const fillGroup = this.createPropertyGroup("塗りつぶし");
@@ -718,7 +715,7 @@ class ToolPropertiesPanel {
     this.panel.appendChild(section);
   }
 
-  createToolSpecificPropertiesSection() {
+  createToolSpecificPropertiesSection(methods) {
     if (!this.currentTool.getToolProperties) {
       return;
     }
@@ -728,12 +725,14 @@ class ToolPropertiesPanel {
       return;
     }
 
-    const section = this.createSection("ツール固有プロパティ", {
-      emphasize: true,
-    });
+    const section = this.createSection(this.currentTool.getTitle() + "の設定");
+    section.classList.add("specific");
 
+    const isSelect = this.currentTool === window.selectTool;
+    let handles;
     toolProps.forEach((prop) => {
       const group = this.createPropertyGroup(prop.label);
+      group.dataset.kind = prop.type;
 
       switch (prop.type) {
         case "number":
@@ -789,77 +788,50 @@ class ToolPropertiesPanel {
           break;
       }
 
-      section.appendChild(group);
+      if (isSelect && prop.label === "オブジェクトプロパティ") {
+        if (window.selectedObjects?.length === 1) {
+          group.classList.add("selection-style");
+          this.panel.append(group);
+        }
+      } else if (isSelect && prop.type === "checkbox" && prop.label.endsWith("ハンドル")) {
+        if (!handles) {
+          handles = document.createElement("details");
+          handles.className = "handles";
+          handles.open = Boolean(this.handlesOpen);
+          const summary = document.createElement("summary");
+          summary.textContent = "ハンドルの表示";
+          handles.append(summary);
+          handles.ontoggle = () => { if (handles.isConnected) this.handlesOpen = handles.open; };
+          section.append(handles);
+        }
+        handles.append(group);
+      } else if (group.querySelector("[data-selection-status]")) {
+        // Keep status messages visible, with the algorithm notes next to the other technical details.
+        section.append(group.querySelector("[data-selection-status]"));
+        methods.querySelector("h4").after(group);
+      } else {
+        section.appendChild(group);
+      }
     });
 
     this.panel.appendChild(section);
   }
 
-  createSection(title, options = {}) {
-    const { emphasize = false } = options;
+  createSection(title) {
     const section = document.createElement("div");
-    const baseBackground = emphasize
-      ? "linear-gradient(180deg, #fdfbff 0%, #f2f5ff 100%)"
-      : "#fafafa";
-    const borderColor = emphasize ? "#92a5ff" : "#dfe3ec";
-
-    section.style.cssText = `
-      margin-bottom: 20px;
-      padding: 16px;
-      border: 2px solid ${borderColor};
-      border-radius: 12px;
-      background: ${baseBackground};
-      box-shadow: 0 4px 10px rgba(17, 38, 146, 0.08);
-    `;
-
+    section.className = "property-section";
     const heading = document.createElement("h4");
     heading.textContent = title;
-    heading.style.cssText = `
-      margin: 0 0 10px 0;
-      font-size: 15px;
-      color: #1d2d50;
-      font-weight: bold;
-      padding-bottom: 6px;
-      border-bottom: 1px dashed ${emphasize ? "#b5c1ff" : "#d0d7e3"};
-    `;
     section.appendChild(heading);
-
     return section;
   }
 
   createPropertyGroup(label) {
     const group = document.createElement("div");
-    const isObjectPropertiesGroup = label === "オブジェクトプロパティ";
-    group.style.cssText = `
-      margin-bottom: 12px;
-      padding: 12px;
-      border: 1px solid ${
-        isObjectPropertiesGroup ? "#b28bff" : "#d5dae6"
-      };
-      border-radius: 10px;
-      background: ${
-        isObjectPropertiesGroup
-          ? "linear-gradient(180deg, #fef9ff 0%, #f5f1ff 100%)"
-          : "#ffffff"
-      };
-      box-shadow: ${
-        isObjectPropertiesGroup
-          ? "0 2px 8px rgba(83, 54, 161, 0.18)"
-          : "0 1px 3px rgba(15, 23, 42, 0.08)"
-      };
-    `;
-
+    group.className = "property-field";
     const labelEl = document.createElement("label");
     labelEl.textContent = label;
-    labelEl.style.cssText = `
-      display: block;
-      margin-bottom: 5px;
-      font-size: 13px;
-      color: ${isObjectPropertiesGroup ? "#402b75" : "#555"};
-      font-weight: ${isObjectPropertiesGroup ? "bold" : "normal"};
-    `;
     group.appendChild(labelEl);
-
     return group;
   }
 

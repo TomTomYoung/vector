@@ -3,279 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ベクターエディタ</title>
+    <title>Vector | ベクターエディタ</title>
+    <link rel="stylesheet" href="src/ui/studio.css">
     <style>
-      /* 基本スタイル */
-      body {
-        margin: 0;
-        padding: 0;
-        font-family: sans-serif;
-        display: flex;
-        flex-direction: column;
-        height: 100vh;
-      }
-
-      .header {
-        background: #333;
-        color: white;
-        padding: 10px;
-      }
-
-      .header h1 {
-        margin: 0;
-        font-size: 1.5rem;
-      }
-
-      .content {
-        flex: 1;
-        display: flex;
-        overflow: hidden;
-      }
-
-      .left-panel {
-        width: 220px;
-        background: #f2f2f2;
-        border-right: 1px solid #ccc;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        gap: 10px;
-        padding: 10px;
-        box-sizing: border-box;
-      }
-
-      .vertical-resizer {
-        flex: 0 0 8px;
-        width: 8px;
-        background: #d4d4d4;
-        border-left: 1px solid #c3c3c3;
-        border-right: 1px solid #c3c3c3;
-        cursor: col-resize;
-        transition: background 0.2s ease;
-        align-self: stretch;
-      }
-
-      .vertical-resizer:hover,
-      .vertical-resizer.active {
-        background: #bcbcbc;
-      }
-
-      body.resizing-columns {
-        user-select: none;
-        cursor: col-resize;
-      }
-
-      .toolbar {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        box-sizing: border-box;
-        overflow: hidden;
-      }
-
-      #tool-buttons-section,
-      #style-controls-section {
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 0;
-        min-height: 0;
-      }
-
-      .panel-card {
-        border: 1px solid #b8b8b8;
-        border-radius: 8px;
-        background: #ffffff;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-
-      .panel-card__header {
-        padding: 8px 12px;
-        font-weight: bold;
-        background: linear-gradient(90deg, #f0f4ff, #e0eaff);
-        border-bottom: 1px solid #d6dbe8;
-      }
-
-      .panel-card__body {
-        padding: 10px;
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-
-      .panel-group {
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-        height: 100%;
-        position: relative;
-      }
-
-      .panel-section {
-        position: relative;
-        flex: 0 0 auto;
-        min-height: 140px;
-        display: flex;
-        flex-direction: column;
-        border: 1px solid #b8b8b8;
-        border-radius: 8px;
-        background: #ffffff;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-        overflow: hidden;
-      }
-
-      .panel-section-header {
-        padding: 8px 12px;
-        font-weight: bold;
-        background: linear-gradient(90deg, #fef6e4, #f9d8b8);
-        border-bottom: 1px solid #ecd2b1;
-      }
-
-      .panel-section-content {
-        flex: 1;
-        overflow-y: auto;
-        padding: 10px;
-        box-sizing: border-box;
-      }
-
-      .panel-resizer {
-        flex: 0 0 6px;
-        height: 6px;
-        background: #d4d4d4;
-        border: 1px solid #c3c3c3;
-        border-left: none;
-        border-right: none;
-        cursor: row-resize;
-        margin: 6px 0;
-      }
-
-      .panel-resizer:hover,
-      .panel-resizer.active {
-        background: #bcbcbc;
-      }
-
-      body.resizing-panels {
-        user-select: none;
-        cursor: row-resize;
-      }
-
-      #tool-buttons-section {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        padding: 0;
-        min-height: 0;
-      }
-
-      #tool-buttons-scroll {
-        flex: 1;
-        overflow-y: auto;
-        border: 1px solid #dcdcdc;
-        background: #fbfbfb;
-        padding: 5px;
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-      }
-
-      #style-controls-scroll {
-        flex: 1;
-        overflow-y: auto;
-        border: 1px solid #dcdcdc;
-        background: #fbfbfb;
-        padding: 10px;
-        box-sizing: border-box;
-      }
-
-      #style-controls-container {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      #tool-buttons-scroll button {
-        width: 100%;
-        padding: 6px 8px;
-        cursor: pointer;
-      }
-
-      .canvas-wrapper {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-        min-height: 0;
-        overflow: hidden;
-        padding: 10px;
-        box-sizing: border-box;
-      }
-
-      .canvas-panel .panel-card__body {
-        padding: 0;
-      }
-
-      .canvas-panel {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .canvas-container {
-        flex: 1;
-        width: 100%;
-        height: 100%;
-        background: #e0e0e0;
-        overflow: auto;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 20px;
-        min-width: 0;
-        min-height: 0;
-        scrollbar-gutter: stable both-edges;
-      }
-
-      #canvas {
-        background: white;
-        box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
-      }
-
-      .right-panel {
-        width: 320px;
-        background: #f7f7f7;
-        border-left: 1px solid #ccc;
-        display: flex;
-        flex-direction: column;
-        padding: 10px;
-        box-sizing: border-box;
-        gap: 10px;
-      }
-
-      #tool-properties-panel {
-        height: 100%;
-        overflow-y: auto;
-        border: 1px solid #ccc;
-        background: #fff;
-        padding: 15px;
-        box-sizing: border-box;
-      }
-
-      #layer-panel-wrapper {
-        height: 100%;
-        border: 1px solid #ccc;
-        background: #fff;
-        padding: 10px;
-        box-sizing: border-box;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
       .marquee-selection {
         fill: rgba(74, 144, 226, 0.15);
         stroke: #4a90e2;
@@ -283,50 +13,6 @@
         pointer-events: none;
       }
 
-      .layer-panel-title {
-        font-weight: bold;
-        margin: 0;
-      }
-
-      #layer-container {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      #layer-list {
-        flex: 1;
-        overflow-y: auto;
-        border: 1px solid #ddd;
-        background: #fff;
-        padding: 5px;
-        box-sizing: border-box;
-      }
-
-      .layer-item {
-        padding: 5px;
-        margin-bottom: 5px;
-        background-color: #f5f5f5;
-        cursor: pointer;
-        display: flex;
-        flex-direction: column;
-        border-radius: 3px;
-      }
-
-      .layer-item.active {
-        background-color: #e6f2ff;
-      }
-
-      .layer-row {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-      }
-
-      .layer-row button {
-        padding: 2px 5px;
-        font-size: 12px;
-      }
       #canvas [data-vector-selection-candidate] { filter: drop-shadow(0 0 2px #1677ff) drop-shadow(0 0 2px #1677ff); }
       #canvas [data-vector-selected] { stroke-dasharray: 5 5; }
       #canvas [data-vector-highlight] { stroke: #00b060; stroke-width: 2; }
@@ -338,83 +24,134 @@
   </head>
 
   <body>
-    <div class="header">
-      <h1>ベクターエディタ</h1>
-    </div>
+    <header class="app-bar">
+      <h1 class="brand">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <path d="M3 5h7l6 15L22 5h7L18.5 28h-5Z" fill="currentColor"/>
+          <path d="M6 6q0 17 20 0" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M3 3h6v6H3zM23 3h6v6h-6zM13 23h6v6h-6z" stroke="currentColor" stroke-width="2.4" fill="white"/>
+        </svg>
+        Vector
+      </h1>
+      <div id="history-controls-group"><div id="history-button-stack" class="action-row"></div></div>
+      <details class="menu" id="alignment-controls-group">
+        <summary data-icon="align" title="整列・変形">整列・変形</summary>
+        <div class="flyout" id="alignment-button-stack"></div>
+      </details>
+      <div class="spacer"></div>
+      <a title="演算室を開く" class="lab-link" href="geometry.html" target="_blank" rel="noopener" data-icon="lab">演算室<span data-icon="external"></span></a>
+      <div id="file-controls-group"><div id="file-controls-stack" class="action-row">
+        <details class="menu" id="file-menu">
+          <summary data-icon="more" aria-label="その他のファイル操作" title="その他のファイル操作"></summary>
+          <div class="flyout"></div>
+        </details>
+      </div></div>
+    </header>
 
-    <div class="content">
-        <aside class="left-panel" id="left-panel" data-min-width="180">
-          <div class="toolbar">
-            <div id="tool-buttons-section" class="panel-card">
-              <div class="panel-card__header">ツールパネル · <a href="geometry.html" target="_blank" rel="noopener">演算室を開く</a></div>
-              <div class="panel-card__body">
-                <div id="tool-buttons-scroll">
-                  <!-- ツールボタンはJavaScriptで動的に追加されます -->
-                </div>
-              </div>
-            </div>
-            <div id="style-controls-section" class="panel-card">
-              <div class="panel-card__header">コントロールパネル</div>
-              <div class="panel-card__body">
-                <div id="style-controls-scroll">
-                  <div id="style-controls-container"></div>
-                </div>
-              </div>
-            </div>
+    <main class="content">
+      <aside class="left-panel" id="left-panel" data-min-width="192" aria-label="ツール">
+        <div class="toolbar">
+          <div class="tool-search" data-icon="search">
+            <input id="tool-search" type="search" autocomplete="off" aria-label="ツールを検索" placeholder="ツールを検索" aria-keyshortcuts="/">
+            <kbd>/</kbd>
+            <button class="close-pane" aria-label="ツールを閉じる" data-icon="close"></button>
           </div>
-        </aside>
+          <div id="style-controls-container"></div>
+          <div id="tool-buttons-scroll"></div>
+        </div>
+      </aside>
+      <div class="vertical-resizer" data-target="left-panel" data-direction="right" title="ドラッグで幅を変更"></div>
 
-      <div
-        class="vertical-resizer"
-        data-target="left-panel"
-        data-direction="right"
-      ></div>
-
-        <div class="canvas-wrapper">
-          <div class="panel-card canvas-panel">
-            <div class="panel-card__header">キャンバスパネル</div>
-            <div class="panel-card__body">
-              <div class="canvas-container">
-                <svg id="canvas" width="800" height="600"></svg>
-              </div>
+      <section class="canvas-wrapper" aria-label="作図エリア">
+        <div class="view-bar">
+          <button class="open-tools" aria-controls="left-panel" data-icon="tools">ツール</button>
+          <div id="grid-controls-group"><div id="grid-button-stack" class="action-row"></div></div>
+          <details class="menu" id="snap-settings-group">
+            <summary data-icon="magnet" title="スナップ設定">スナップ</summary>
+            <div class="flyout">
+              <h3>吸着する位置</h3>
+              <div id="snap-checkbox-row"></div>
             </div>
+          </details>
+          <div class="spacer"></div>
+          <div id="zoom-controls-group"><div id="zoom-button-stack" class="action-row">
+            <button id="fit-view" data-icon="fit" title="用紙全体を表示">全体表示</button>
+          </div></div>
+          <button class="open-settings" aria-controls="right-panel" data-icon="sliders">設定</button>
+        </div>
+        <div class="canvas-container">
+          <div class="sheet">
+            <svg id="canvas" width="800" height="600"></svg>
+          </div>
+          <div class="start" hidden>
+            <svg class="example-curve" viewBox="0 0 208 116" aria-hidden="true">
+              <defs>
+                <pattern id="guide-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+                  <circle cx="6" cy="6" r="1" fill="#c3cad5"/>
+                </pattern>
+              </defs>
+              <rect x="11" y="10" width="186" height="96" fill="url(#guide-dots)"/>
+              <circle cx="138" cy="50" r="32" fill="#ffdfc9"/>
+              <path d="M31 86 68 18M125 88l49-55" stroke="#788397" stroke-width="1.5"/>
+              <path d="M31 86Q68 18 103 52T174 33" stroke="#e95727" stroke-width="3.5" fill="none"/>
+              <g fill="white" stroke="#e95727" stroke-width="2">
+                <path d="M26 81h10v10H26zM98 47h10v10H98zM169 28h10v10h-10z"/>
+              </g>
+              <g fill="white" stroke="#637085" stroke-width="2">
+                <circle cx="68" cy="18" r="4"/><circle cx="125" cy="88" r="4"/>
+              </g>
+              <path d="m109 60 6 30 7-9 9 14 7-5-10-13 12-2Z" fill="#202636" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
+            </svg>
+            <h2>最初の図形を描く</h2>
+            <p>ツールを選んで、白い用紙の上をドラッグ</p>
+            <div class="quick-tools">
+              <button data-start="rectangle" data-icon="rectangle">長方形</button>
+              <button data-start="circle" data-icon="circle">円</button>
+              <button data-start="line" data-icon="line">直線</button>
+            </div>
+            <a href="?example=selection" target="_blank" rel="noopener">選択ツールの作例を開く<span data-icon="external"></span></a>
           </div>
         </div>
+        <div class="guide-bar">
+          <strong id="current-tool"></strong>
+          <span id="tool-hint" role="status"></span>
+          <button id="cancel-draft" hidden title="操作を中止 (Esc)">中止</button>
+          <button id="commit-draft" hidden title="作図を確定 (Enter)">確定</button>
+          <button id="help" data-icon="help" aria-label="操作方法を表示" title="操作方法を表示"></button>
+        </div>
+      </section>
 
-      <div
-        class="vertical-resizer"
-        data-target="right-panel"
-        data-direction="left"
-      ></div>
-
-      <aside class="right-panel" id="right-panel" data-min-width="220">
+      <div class="vertical-resizer" data-target="right-panel" data-direction="left" title="ドラッグで幅を変更"></div>
+      <aside class="right-panel" id="right-panel" data-min-width="265" aria-label="プロパティとレイヤー">
         <div class="panel-group" data-panel-group="right">
-            <div
-              class="panel-section"
-              data-initial-ratio="0.6"
-              data-min-height="200"
-            >
-              <div class="panel-section-header">ツールプロパティ</div>
-              <div class="panel-section-content">
-                <div id="tool-properties-panel"></div>
-              </div>
+          <section class="panel-section" data-initial-ratio="0.79" data-min-height="184">
+            <nav class="jump" aria-label="プロパティ内を移動">
+              <button data-jump="settings">プロパティ</button>
+              <button data-jump="instructions">操作方法</button>
+              <button data-jump="methods">方式・記録</button>
+              <button class="close-pane" aria-label="設定を閉じる" data-icon="close"></button>
+            </nav>
+            <div id="tool-properties-panel"></div>
+          </section>
+          <div class="panel-resizer" data-panel-group="right" title="ドラッグで高さを変更"></div>
+          <section class="panel-section" data-initial-ratio="0.21" data-min-height="124">
+            <div class="layer-heading">
+              <h2 data-icon="layers">レイヤー</h2>
             </div>
-            <div class="panel-resizer" data-panel-group="right"></div>
-            <div
-              class="panel-section"
-              data-initial-ratio="0.4"
-              data-min-height="160"
-            >
-              <div class="panel-section-header">レイヤーパネル</div>
-              <div class="panel-section-content">
-                <div id="layer-panel-wrapper">
-                  <!-- レイヤーGUIがここに配置されます -->
-                </div>
-              </div>
-            </div>
-          </div>
-        </aside>
-    </div>
+            <div id="layer-panel-wrapper"></div>
+          </section>
+        </div>
+      </aside>
+      <button class="shade" aria-label="パネルを閉じる"></button>
+    </main>
+    <footer class="status-bar">
+      <span data-icon="sheet" id="sheet-size"></span>
+      <span id="coordinates"></span>
+      <div class="spacer"></div>
+      <span class="pan-help"><kbd>Space</kbd> ＋ ドラッグで移動</span>
+      <span class="zoom-help"><kbd>Ctrl</kbd> ＋ ホイールで拡大・縮小</span>
+      <span><kbd>Esc</kbd> 操作を中止</span>
+    </footer>
 
     <!-- JavaScriptファイルの読み込み（順序が重要です） -->
     <!-- ユーティリティモジュール（ES6モジュール） -->
@@ -478,5 +215,6 @@
     <!-- アプリケーション -->
     <script src="src/core/App.js"></script>
     <script src="src/main.js"></script>
+    <script type="module" src="src/ui/studio.js"></script>
   </body>
 </html>
