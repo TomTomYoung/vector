@@ -72,7 +72,18 @@ function setupChrome() {
     } else return;
     event.preventDefault();
   }, true);
-  for (const name of ['tools','settings']) one('.open-' + name).onclick = () => openPane(name);
+  for (const name of ['tools','settings']) {
+    const button = one('.open-' + name);
+    button.onclick = () => openPane(name);
+    // Browsers can suppress the compatibility click just after a fast drag.
+    button.addEventListener('touchend', event => {
+      if (event.touches.length || event.changedTouches.length !== 1) return;
+      const point = event.changedTouches[0];
+      if (!button.contains(document.elementFromPoint(point.clientX,point.clientY))) return;
+      event.preventDefault();
+      openPane(name);
+    }, {passive:false});
+  }
   all('.close-pane, .shade').forEach(b => b.onclick = () => openPane(''));
   for (const media of [compact,narrow]) media.addEventListener('change', () => openPane(''));
   openPane('');
