@@ -244,7 +244,7 @@ kbd { display: inline-block; background: #fff; font-size: 11px; line-height: 17p
 .layer-row span { min-width: 0; overflow-wrap: anywhere; }
 .layer-row:hover { background: var(--field); }
 .layer-item.active .layer-row { color: var(--active); background: var(--tint); font-weight: 600; }
-.layer-row button { padding: 3px; min-height: 26px; color: #5c6471; }
+.layer-row button { min-height: 26px; color: #5c6471; }
 .layer-row button:hover { background: #fff; }
 .layer-row .ui-icon { width: 16px; height: 16px; }
 #layer-settings-dialog, dialog { border-radius: 12px !important; border: 1px solid var(--line) !important; box-shadow: var(--shadow) !important; width: min(380px,92vw); max-height: 88vh; overflow: auto; }
