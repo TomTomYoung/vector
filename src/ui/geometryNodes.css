@@ -1,0 +1,167 @@
+#nodes-btn { color:#194f63; background:#ebf6f6; }
+#nodes-btn:hover { background:#d9eeed; }
+@media (max-width: 1050px) {
+  #nodes-btn { font-size:0; gap:0; }
+}
+@media (max-width: 420px) {
+  .app-bar { gap:1px; padding-inline:4px; }
+  .app-bar .action-row { gap:1px; }
+  .app-bar :is(button,summary,a), #export-png-btn, #save-btn { padding-inline:3px; }
+}
+#geometry-nodes {
+  --sea:#087873; --dots:#ced6e1;
+  width:min(1550px,97vw); height:min(960px,94dvh); max-width:100vw; max-height:100dvh;
+  padding:0; margin:auto; color:var(--text); background:white; overflow:hidden;
+}
+#geometry-nodes[open] { display:flex; flex-direction:column; }
+#geometry-nodes::backdrop { background:rgba(20,33,49,.48); }
+#geometry-nodes :is(header,.gn-tools,.gn-bar,.gn-footer,.gn-actions,.gn-field,.gn-head,h2) {
+  display:flex; align-items:center; gap:7px;
+}
+#geometry-nodes button { margin:0; font-size:13px; border:1px solid transparent; background:white; min-height:32px; padding:5px 9px; }
+#geometry-nodes button:hover:enabled { background:var(--field); color:var(--ink); border-color:#d2dae3; }
+#geometry-nodes .gn-primary { color:white; background:#cd4519; padding-inline:14px; }
+#geometry-nodes .gn-primary:hover:enabled { background:#af3610; color:white; border-color:transparent; }
+#geometry-nodes [data-do=add] { background:#1b3546; }
+#geometry-nodes [data-do=add]:enabled:hover { background:#2b5269; }
+#geometry-nodes [data-kind=geometry] { --port:var(--sea); --wash:#e0f4f0; }
+#geometry-nodes [data-kind=points] { --port:#7442b5; --wash:#f1eafa; }
+#geometry-nodes [data-kind=number] { --port:#2262b7; --wash:#e3efff; }
+#geometry-nodes [data-kind=end] { --port:#b74216; --wash:#ffebdf; }
+.gn-header { flex:none; height:62px; padding:0 18px; border-bottom:1px solid var(--line); }
+#geometry-nodes h2 { font-size:17px; padding-right:20px; margin-right:8px; border-right:1px solid var(--line); }
+.gn-header h2 svg { color:var(--accent); width:23px; height:23px; }
+.gn-header select { padding-block:5px; }
+.gn-space { flex:1; }
+.gn-main { flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(288px,30%); min-height:0; }
+.gn-left,.gn-side { display:flex; flex-direction:column; min-height:0; min-width:0; position:relative; }
+.gn-side { border-left:1px solid var(--line); }
+.gn-tools,.gn-bar { min-height:54px; padding:8px 14px; border-bottom:1px solid var(--line); }
+#geometry-nodes .gn-tools { gap:3px; }
+#geometry-nodes [data-do=actual] { min-width:53px; font-weight:500; font-variant-numeric:tabular-nums; padding-inline:3px; }
+#geometry-nodes :is([data-do=in],[data-do=out]) { font-size:17px; padding:0 6px; }
+.gn-board {
+  flex:1; overflow:hidden; position:relative; touch-action:none; user-select:none; cursor:grab; outline:none;
+  background:radial-gradient(var(--dots) 1px,transparent 1.35px) #f1f4f9;
+}
+.gn-board:active { cursor:grabbing; }
+.gn-stage { position:absolute; left:0; top:0; width:1px; height:1px; transform-origin:0 0; }
+.gn-links { position:absolute; overflow:visible; pointer-events:none; }
+.gn-links path { fill:none; stroke:var(--port); stroke-width:2.5; stroke-linecap:round; }
+.gn-card {
+  width:196px; position:absolute; border-radius:11px; border:1px solid #ccd6de; background:white;
+  box-shadow:0 3px 9px #172a4210,0 1px 2px #172a420d; padding-bottom:7px; cursor:default;
+}
+.gn-card.gn-unused:not(.gn-selected) { opacity:.82; border-style:dashed; }
+.gn-card.gn-selected { outline:2px solid var(--port); outline-offset:2px; z-index:2; }
+.gn-card.gn-invalid { outline:2px solid #cf3828; }
+.gn-head {
+  height:39px; justify-content:space-between; border-radius:10px 10px 0 0; margin-bottom:7px;
+  position:relative; background:var(--wash); color:var(--port); padding:0 17px 0 13px; cursor:move;
+}
+.gn-head strong { font-size:13.5px; }
+.gn-head span { font-size:11px; }
+.gn-field { padding:2px 11px 2px 16px; height:32px; position:relative; font-size:12.5px; }
+.gn-field label { flex:1; white-space:nowrap; }
+#geometry-nodes .gn-field :is(input,select) {
+  width:81px; height:27px; padding:2px 5px; border-radius:5px; border:1px solid #dde3ec;
+  background:#f5f7fa; font-size:12px; text-align:right; font-variant-numeric:tabular-nums; user-select:text;
+}
+#geometry-nodes .gn-field select { width:106px; text-align:left; }
+#geometry-nodes .gn-field input:focus { background:white; }
+#geometry-nodes .gn-field input:invalid { border-color:#cf3828; color:#b4271c; }
+#geometry-nodes button.gn-port {
+  position:absolute; top:50%; transform:translateY(-50%); width:28px; height:28px; min-height:0;
+  padding:0; background:transparent; border:0; border-radius:50%; touch-action:none; cursor:crosshair;
+}
+.gn-port[data-input] { left:-15px; }
+.gn-port[data-output] { right:-15px; }
+.gn-port::before { content:''; border:2.5px solid var(--port); width:9px; height:9px; background:white; border-radius:50%; }
+.gn-port.connected::before,.gn-port[data-output]::before { background:var(--port); box-shadow:0 0 0 2px white; }
+.gn-port:hover::before,.gn-port.gn-active::before { box-shadow:0 0 0 4px var(--wash),0 0 0 5px var(--port); }
+#geometry-nodes .gn-cut { width:21px; min-height:21px; padding:0; font-size:16px; background:var(--field); }
+.gn-source,.gn-missing { font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gn-missing { color:#a53b22; }
+#geometry-nodes .gn-footer { padding:10px 14px; gap:14px; flex-wrap:wrap; border-top:1px solid var(--line); font-size:12px; }
+.gn-footer [data-kind]::before,.gn-item::before { content:''; display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--port); }
+.gn-footer [data-kind]::before { margin-right:5px; }
+.gn-guide { flex:1; min-width:200px; color:#596a80; text-align:right; }
+.gn-picker {
+  position:absolute; top:52px; left:12px; z-index:5; width:min(362px,94%); max-height:calc(100% - 64px);
+  padding:12px; border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); background:white; display:flex; flex-direction:column;
+}
+.gn-picker input { width:100%; }
+.gn-list { overflow:auto; padding-top:4px; }
+.gn-list section { display:grid; grid-template-columns:1fr 1fr; gap:1px; }
+.gn-list h4 { grid-column:1/-1; font-size:12px; margin:10px 0 4px 5px; color:var(--muted); }
+#geometry-nodes .gn-item { justify-content:flex-start; font-weight:500; padding:4px; }
+.gn-bar strong { font-size:14px; }
+.gn-stats { flex:1; color:var(--muted); font-size:12px; }
+.gn-paper { flex:1; min-height:0; position:relative; margin:20px; }
+.gn-paper svg { position:absolute; width:100%; height:100%; inset:0; }
+.gn-paper svg.show-paper { background:#f5f7fa; outline:1px solid var(--line); }
+.gn-error { position:absolute; inset:0; display:grid; place-content:center; text-align:center; font-size:13px; color:#b03817; }
+.gn-detail { border-top:1px solid var(--line); padding:18px 18px 12px; min-height:124px; }
+.gn-detail h3 { font-size:14px; margin-bottom:6px; }
+.gn-detail p { line-height:1.75; font-size:13px; color:#536077; }
+#geometry-nodes .gn-actions { padding:0 13px 16px; gap:5px; }
+#geometry-nodes .gn-actions button { flex:1; border-color:var(--line); }
+#geometry-nodes [data-do=delete] { color:#ad3516; }
+@media(max-width:920px),(max-height:560px) {
+  #geometry-nodes { width:100vw; height:100dvh; border:none!important; border-radius:0!important; }
+  #geometry-nodes .gn-header { padding-inline:8px; gap:1px; height:50px; }
+  #geometry-nodes h2 { font-size:14px; padding-right:5px; margin:0; }
+  #geometry-nodes .gn-tools { padding:6px; min-height:44px; }
+  .gn-detail { min-height:0; padding:10px; }
+  #geometry-nodes .gn-actions { padding:6px; }
+}
+@media(max-width:760px) {
+  .gn-main { display:flex; flex-direction:column-reverse; }
+  .gn-side { height:32%; border-bottom:1px solid var(--line); border-left:none; }
+  .gn-left { flex:1; }
+  .gn-paper { margin:3px; }
+  #geometry-nodes .gn-bar { padding:0 8px; min-height:30px; }
+  #geometry-nodes .gn-detail { display:none; }
+  #geometry-nodes .gn-actions { position:absolute; right:5px; top:35px; flex-direction:column; padding:0; gap:3px; }
+  #geometry-nodes .gn-actions button { font-size:11px; min-height:26px; padding:3px 5px; }
+  .gn-paper { margin-right:87px; }
+  #geometry-nodes h2 { font-size:0; border:none; padding:0; gap:0; }
+  #geometry-nodes .gn-header button,#geometry-nodes .gn-tools button { font-size:12px; padding-inline:6px; }
+  #geometry-nodes .gn-header select { width:94px; font-size:12px; padding:5px; }
+  #geometry-nodes .gn-footer { gap:3px 12px; font-size:11px; padding:4px 8px; }
+  .gn-guide { flex-basis:100%; text-align:left; }
+  .gn-picker { top:42px; max-height:calc(100% - 45px); }
+}
+@media(max-width:480px) {
+  #geometry-nodes h2 { display:none; }
+  #geometry-nodes .gn-header { padding:2px; }
+  #geometry-nodes .gn-header :is([data-do=load],[data-do=save]) { padding:2px; }
+  #geometry-nodes .gn-header select { width:80px; }
+  #geometry-nodes .gn-tools { gap:0; }
+  #geometry-nodes .gn-header button { padding-inline:4px; }
+  #geometry-nodes .gn-space { min-width:0; }
+}
+@media(max-height:490px){
+  .gn-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(225px,33%); }
+  .gn-side { height:auto; }
+  .gn-detail { display:none; }
+  .gn-paper { margin:5px; }
+  #geometry-nodes .gn-actions { position:static; flex-direction:row; }
+  #geometry-nodes .gn-actions button { padding:4px; }
+  #geometry-nodes .gn-footer { font-size:11px; padding:5px; }
+  .gn-footer [data-kind] { display:none; }
+}
+#geometry-nodes .gn-header button { white-space:nowrap; }
+@media(max-width:480px) {
+  #geometry-nodes .gn-header h2 { display:none; }
+  #geometry-nodes .gn-header select { min-width:56px; }
+}
+@media(max-width:760px) and (min-height:491px) {
+  #geometry-nodes .gn-guide { min-width:0; white-space:normal; }
+  #geometry-nodes .gn-card input[type=number] { font-size:13px; }
+}
+#geometry-nodes button.gn-handle, #geometry-nodes button.gn-handle:hover:enabled {
+  color:var(--port); border:none; background:transparent; padding:0; flex:1; text-align:left;
+  justify-content:flex-start; font-weight:700; font-size:13.5px; cursor:move;
+}
+#geometry-nodes .gn-overview button.gn-handle { cursor:zoom-in; }

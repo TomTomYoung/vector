@@ -556,7 +556,7 @@ class SelectTool extends BaseTool {
 
   selectionTarget(el) {
     const target = this.selectionGeometry.paintTarget?.(el) ?? el;
-    return target?.closest?.('g[data-vector-pointset]') ?? target;
+    return target?.closest?.('g[data-vector-pointset],g[data-vector-nodes]') ?? target;
   }
 
   selectObject(el, addToSelection = false) {

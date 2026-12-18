@@ -101,6 +101,15 @@ class ToolPropertiesPanel {
     // 操作中の設定を先に表示し、説明と実装の記録は下部から参照できるようにする。
     const instructions = this.createInstructionsSection();
     const methods = this.createImplementationSection();
+    if (active?.matches('g[data-vector-nodes]')) {
+      const section = this.createSection('ジオメトリノード', {emphasize: true});
+      const edit = document.createElement('button');
+      edit.textContent = 'ノードを再編集';
+      edit.dataset.editNodes = '';
+      edit.onclick = () => document.getElementById('nodes-btn').click();
+      section.append(edit);
+      this.panel.append(section);
+    }
     if(this.toolManager.activeToolName==='select'&&window.selectedObjects?.length===2){
       const [first,second]=window.selectedObjects;
       if(first.localName===second.localName&&['line','polygon'].includes(first.localName)){

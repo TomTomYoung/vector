@@ -1,0 +1,594 @@
+import {createNode,nodeTypes,typeNames,exampleGraph,validateGraph,evaluateGraph,parseGraph,linkNodes,graphLimits} from '../model/geometryNodes.js';
+import {graphAttribute,applyGraph,editableLayer,paperBounds,snapshotSelection,renderContours} from '../adapters/nodeArtwork.js';
+import {icon} from './studioIcons.js';
+
+const svgNS='http://www.w3.org/2000/svg';
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const node=(tag,cls,text)=>{
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
+  if(text!=null)el.textContent=text;
+  return el;
+};
+function button(title,cls,text){
+  const el=node('button',cls,text);
+  el.type='button';el.title=title;el.setAttribute('aria-label',title);
+  return el;
+}
+function renderSocket(kind,label,key){
+  const el=button((key?'入力 ':'出力 ')+label+'（'+typeNames[kind]+'）','gn-port');
+  el.dataset.kind=kind;
+  if(key)el.dataset.input=key;
+  else el.dataset.output=kind;
+  return el;
+}
+const layout=`
+  <header class="gn-header">
+    <h2 id="gn-title">ジオメトリノード</h2>
+    <button data-do="undo" aria-label="ノード操作を元に戻す" title="元に戻す (Ctrl+Z)"></button>
+    <button data-do="redo" aria-label="ノード操作をやり直す" title="やり直す (Ctrl+Y)"></button>
+    <div class="gn-space"></div>
+    <select aria-label="作例に切り替える" id="gn-examples">
+      <option value="">作例・新規</option><option value="flower">花の輪</option><option value="mesh">三角形の網</option>
+      <option value="stars">星のリース</option><option value="empty">白紙から作る</option>
+    </select>
+    <button data-do="load" aria-label="ノードJSONを開く" title="ノードJSONを開く"></button>
+    <input type="file" hidden accept=".json,application/json">
+    <button data-do="save" aria-label="ノードJSONを保存" title="ノードJSONを保存"></button>
+    <button data-do="cancel">取消</button>
+    <button class="gn-primary" data-do="apply">図面に適用</button>
+  </header>
+  <div class="gn-main">
+    <section class="gn-left" aria-label="ノードの編集">
+      <div class="gn-tools">
+        <button data-do="add" class="gn-primary" aria-expanded="false">＋ ノード追加</button>
+        <button data-do="arrange" title="接続順に並べる">自動整列</button>
+        <div class="gn-space"></div>
+        <button data-do="out" aria-label="縮小">−</button>
+        <button data-do="actual" title="100%で表示"></button>
+        <button data-do="in" aria-label="拡大">＋</button>
+        <button data-do="fit" aria-label="全ノードを表示" title="全ノードを表示"></button>
+      </div>
+      <div class="gn-board" tabindex="0" aria-label="接続図。見出しをドラッグして移動、端子同士を接続">
+        <div class="gn-stage"><svg width="1" height="1" class="gn-links" aria-hidden="true"></svg></div>
+      </div>
+      <div class="gn-picker" hidden>
+        <input type="search" aria-label="ノードを検索" placeholder="ノードを検索">
+        <div class="gn-list"></div>
+      </div>
+      <footer class="gn-footer">
+        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span>
+        <span class="gn-guide" role="status"></span>
+      </footer>
+    </section>
+    <aside class="gn-side">
+      <div class="gn-bar"><strong>プレビュー</strong><span class="gn-stats"></span>
+        <button data-do="paper" aria-pressed="false" title="用紙内の位置と大きさを確認">用紙</button>
+      </div>
+      <div class="gn-paper"><svg aria-label="出力する図形" preserveAspectRatio="xMidYMid meet"></svg>
+        <p class="gn-error" role="alert" hidden></p>
+      </div>
+      <section class="gn-detail">
+        <h3></h3><p></p>
+      </section>
+      <div class="gn-actions">
+        <button data-do="route">出力につなぐ</button>
+        <button data-do="copy">複製</button>
+        <button data-do="delete">削除</button>
+      </div>
+    </aside>
+  </div>`;
+
+class GeometryNodes {
+  constructor(){
+    this.canvas=document.getElementById('canvas');
+    this.root=node('dialog');
+    this.root.id='geometry-nodes';
+    this.root.setAttribute('aria-labelledby','gn-title');
+    this.root.innerHTML=layout;
+    document.body.append(this.root);
+    this.find=selector=>this.root.querySelector(selector);
+    this.action=name=>this.find('[data-do="'+name+'"]');
+    this.board=this.find('.gn-board');
+    this.stage=this.find('.gn-stage');
+    this.links=this.find('.gn-links');
+    this.picker=this.find('.gn-picker');
+    this.search=this.find('[type=search]');
+    this.preview=this.find('.gn-paper svg');
+    this.find('h2').prepend(icon('nodes'));
+    for(const name of ['undo','redo','fit','save','load'])this.action(name).prepend(icon(name));
+    this.wireEvents();
+  }
+
+  open(){
+    if(this.root.open)return;
+    const selected=window.selectedObjects??[];
+    this.target=selected.length===1&&selected[0].matches('g['+graphAttribute+']')?selected[0]:null;
+    this.paper=paperBounds(this.canvas);
+    this.revision=window.DrawingDocument.revision;
+    this.snapshot=null;
+    let graph,warning;
+    if(this.target)graph=parseGraph(this.target.getAttribute(graphAttribute));
+    else if(selected.length){
+      try{
+        this.snapshot=snapshotSelection(this.canvas,selected);
+        graph=exampleGraph('selection',this.paper,this.snapshot);
+      }catch(e){warning=e.message;this.snapshot=null;}
+    }
+    this.graph=graph??exampleGraph(warning?'empty':'flower',this.paper);
+    this.stack=[JSON.stringify(this.graph)];this.cursor=0;
+    this.selected=this.graph.nodes.find(n=>n.type==='circlePoints')?.id??this.graph.nodes[0].id;
+    this.action('apply').textContent=this.target?'変更を適用':'図面に適用';
+    this.pending=null;this.drag=null;this.zoom=1;this.tx=0;this.ty=0;
+    this.action('paper').setAttribute('aria-pressed','false');
+    this.root.showModal();this.rebuild();this.fit();
+    if(warning)this.notice('選択図形を読み込めません。'+warning);
+    this.board.focus({preventScroll:true});
+  }
+
+  get(id){return this.graph.nodes.find(n=>n.id===id);}
+  id(){
+    let i=1;while(this.get('n'+i))i++;
+    return 'n'+i;
+  }
+  notice(message){
+    this.find('.gn-guide').textContent=message??(this.pending?'同じ色の端子を選択　Esc で中止':
+      this.board.clientWidth<600?'端子を順にタップで接続　見出しをタップで拡大':'右の端子から左の端子へ接続　空白をドラッグで移動');
+  }
+  commit(){
+    const current=JSON.stringify(this.graph);
+    if(this.stack[this.cursor]!==current){
+      this.stack.splice(this.cursor+1);
+      this.stack.push(current);
+      if(this.stack.length>50)this.stack.shift();
+      this.cursor=this.stack.length-1;
+    }
+    this.action('undo').disabled=!this.cursor;
+    this.action('redo').disabled=this.cursor===this.stack.length-1;
+  }
+  history(step){
+    if(!this.stack[this.cursor+step])return;
+    this.cursor+=step;
+    this.graph=JSON.parse(this.stack[this.cursor]);
+    this.rebuild();this.fit();
+  }
+  select(id){
+    this.selected=id;
+    for(const [key,el] of this.cards)el.classList.toggle('gn-selected',key===id);
+    const n=this.get(id),info=n&&nodeTypes[n.type];
+    this.find('.gn-detail h3').textContent=info?.label??'ノードの操作';
+    this.find('.gn-detail p').textContent=info?.help??(n?
+      '数値を直接変更できます。数値の端子に接続すると、その値を使います。':
+      '右の出力端子と左の入力端子を順に押すか、ドラッグしてつなぎます。× で接続を外せます。');
+    this.action('delete').disabled=this.action('copy').disabled=!info?.output;
+    this.action('route').disabled=info?.output!=='geometry'||this.graph.nodes.some(t=>t.type==='output'&&t.inputs.geometry===id);
+  }
+
+  field(n,key,field,card){
+    const row=node('div','gn-field'),source=this.get(n.inputs[key]);
+    const label=node('label','',field.label);
+    row.dataset.field=key;
+    row.append(label);
+    if(Object.hasOwn(typeNames,field.kind)){
+      const port=renderSocket(field.kind,field.label,key);
+      if(source)port.classList.add('connected');
+      row.prepend(port);
+    }
+    if(source){
+      const del=button(field.label+' の接続を外す','gn-cut','×');
+      del.onclick=()=>this.connect(null,n.id,key);
+      row.append(node('span','gn-source',nodeTypes[source.type].label),del);
+    }else if(field.value!==undefined){
+      const input=node(field.kind==='choice'?'select':'input');
+      input.id='gn-val-'+n.id+'-'+key;label.htmlFor=input.id;
+      input.setAttribute('aria-label',nodeTypes[n.type].label+' '+field.label);
+      if(field.kind==='choice'){
+        for(const [v,text] of Object.entries(field.options))input.add(new Option(text,v));
+      }else{
+        input.type=field.kind;
+        if(field.kind==='number'){
+          Object.assign(input,{min:field.min,max:field.max,step:field.integer?'1':'any',required:true});
+        }
+      }
+      input.value=n.values[key];
+      const update=()=>{
+        if(input.validity.valid)n.values[key]=field.kind==='number'?input.valueAsNumber:input.value;
+        this.refresh();
+      };
+      input.oninput=update;
+      input.onchange=()=>{update();this.commit();};
+      input.onfocus=()=>this.select(n.id);
+      row.append(input);
+    }else row.append(node('span','gn-missing','未接続'));
+    card.append(row);
+  }
+
+  rebuild(){
+    this.pending=null;
+    this.cards=new Map();
+    this.stage.replaceChildren(this.links);
+    for(const n of this.graph.nodes){
+      const info=nodeTypes[n.type];
+      const card=node('article','gn-card');
+      card.dataset.id=n.id;card.dataset.type=n.type;card.dataset.kind=info.output??'end';
+      const title=node('div','gn-head');
+      const handle=button(info.label+' を拡大','gn-handle',info.label);
+      handle.onclick=e=>{if(e.detail===0)this.focusCard(n);};
+      title.append(handle);
+      if(info.output)title.append(node('span','',typeNames[info.output]),renderSocket(info.output,info.label));
+      else title.append(icon('sheet'));
+      card.append(title);
+      for(const [key,f] of Object.entries(info.fields))this.field(n,key,f,card);
+      if(n.type==='snapshot')card.append(node('div','gn-field',n.shapes.length+' 図形のコピー'));
+      this.stage.append(card);this.cards.set(n.id,card);
+      this.position(n);
+    }
+    this.select(this.get(this.selected)?this.selected:null);
+    this.notice();this.refresh();this.edges();this.commit();
+  }
+
+  refresh(){
+    const error=this.find('.gn-error'),stats=this.find('.gn-stats');
+    this.action('apply').disabled=true;
+    for(const card of this.cards.values())card.classList.remove('gn-invalid');
+    try{
+      if(this.find('.gn-card :invalid'))throw Error('赤い入力欄の数値を確認してください。');
+      const {shapes,results}=evaluateGraph(this.graph);
+      if(!shapes.some(s=>(s.width>0&&s.stroke!=='none')||(s.opacity>0&&s.fill!=='none')))
+        throw Error('線と塗りが両方とも非表示です。');
+      this.preview.replaceChildren(renderContours(shapes));
+      const paper=this.action('paper').getAttribute('aria-pressed')==='true';
+      const box=paper?this.paper:this.preview.getBBox();
+      const pad=paper?0:Math.max(1,Math.max(box.width,box.height)*.09,...shapes.map(s=>s.width));
+      this.preview.setAttribute('viewBox',[box.x-pad,box.y-pad,box.width+2*pad,box.height+2*pad].join(' '));
+      this.preview.classList.toggle('show-paper',paper);
+      if(paper){
+        if(this.target){
+          const m=this.canvas.getScreenCTM().inverse().multiply(this.target.getScreenCTM());
+          this.preview.firstElementChild.setAttribute('transform','matrix('+[m.a,m.b,m.c,m.d,m.e,m.f].join(' ')+')');
+        }
+        const sheet=document.createElementNS(svgNS,'rect');
+        for(const [key,value] of Object.entries(this.paper))sheet.setAttribute(key,value);
+        sheet.setAttribute('fill','white');
+        this.preview.prepend(sheet);
+      }
+      stats.textContent=shapes.length+' 図形';
+      for(const n of this.graph.nodes){
+        const card=this.cards.get(n.id);
+        card.classList.toggle('gn-unused',!results.has(n.id));
+        for(const [key,source] of Object.entries(n.inputs)){
+          if(typeof results.get(source)==='number'){
+            card.querySelector('[data-field="'+key+'"] .gn-source').textContent=+results.get(source).toPrecision(7);
+          }
+        }
+      }
+      error.hidden=true;
+      editableLayer(this.target);
+      if(JSON.stringify(this.graph).length>graphLimits.bytes)throw Error('ノードの保存上限を超えました。');
+      this.action('apply').disabled=false;
+    }catch(e){
+      if(e.nodeId)this.cards.get(e.nodeId)?.classList.add('gn-invalid');
+      this.preview.replaceChildren();
+      this.showError(e.message);stats.textContent='';
+    }
+  }
+  showError(message){
+    const error=this.find('.gn-error');
+    error.textContent=message;error.hidden=false;
+  }
+  position(n){
+    const card=this.cards.get(n.id);
+    card.style.left=n.x+'px';card.style.top=n.y+'px';
+  }
+  camera(){
+    this.stage.classList.toggle('gn-overview',this.zoom<.85);
+    this.stage.style.transform='translate('+this.tx+'px,'+this.ty+'px) scale('+this.zoom+')';
+    this.board.style.backgroundPosition=this.tx+'px '+this.ty+'px';
+    this.board.style.backgroundSize=(22*this.zoom)+'px '+(22*this.zoom)+'px';
+    this.action('actual').textContent=Math.round(this.zoom*100)+'%';
+  }
+  fit(){
+    let x=Infinity,y=Infinity,r=-Infinity,b=-Infinity;
+    for(const n of this.graph.nodes){
+      const c=this.cards.get(n.id);
+      x=Math.min(x,n.x);y=Math.min(y,n.y);
+      r=Math.max(r,n.x+c.offsetWidth);b=Math.max(b,n.y+c.offsetHeight);
+    }
+    const {clientWidth:w,clientHeight:h}=this.board;
+    this.zoom=clamp(Math.min((w-56)/(r-x),(h-48)/(b-y)),.05,1.3);
+    this.tx=(w-(x+r)*this.zoom)/2;this.ty=(h-(y+b)*this.zoom)/2;
+    this.camera();this.edges();
+  }
+  zoomAt(scale,x=this.board.clientWidth/2,y=this.board.clientHeight/2){
+    const z=clamp(scale,.05,2);
+    this.tx=x-(x-this.tx)*z/this.zoom;this.ty=y-(y-this.ty)*z/this.zoom;
+    this.zoom=z;this.camera();
+  }
+  local(clientX,clientY){
+    const box=this.board.getBoundingClientRect();
+    return {x:(clientX-box.left-this.tx)/this.zoom,y:(clientY-box.top-this.ty)/this.zoom};
+  }
+  socket(el){
+    return {id:el.closest('.gn-card').dataset.id,key:el.dataset.input,kind:el.dataset.kind,el};
+  }
+  anchor(el){
+    const rect=el.getBoundingClientRect();
+    return this.local(rect.x+rect.width/2,rect.y+rect.height/2);
+  }
+  edges(cursor){
+    this.links.replaceChildren();
+    const wire=(a,b,kind,ghost)=>{
+      const path=document.createElementNS(svgNS,'path'),k=Math.max(45,Math.abs(b.x-a.x)*.48);
+      path.dataset.kind=kind;
+      if(ghost)path.setAttribute('stroke-dasharray','6 5');
+      path.setAttribute('d','M'+a.x+' '+a.y+'C'+(a.x+k)+' '+a.y+' '+(b.x-k)+' '+b.y+' '+b.x+' '+b.y);
+      this.links.append(path);
+    };
+    for(const n of this.graph.nodes)for(const [key,source] of Object.entries(n.inputs)){
+      const out=this.cards.get(source).querySelector('[data-output]');
+      const input=this.cards.get(n.id).querySelector('[data-input="'+key+'"]');
+      wire(this.anchor(out),this.anchor(input),out.dataset.kind);
+    }
+    if(cursor&&this.pending){
+      const a=this.anchor(this.pending.el);
+      if(this.pending.key)wire(cursor,a,this.pending.kind,true);
+      else wire(a,cursor,this.pending.kind,true);
+    }
+  }
+  clearLink(){
+    this.pending?.el.classList.remove('gn-active');
+    this.pending=null;this.notice();this.edges();
+  }
+  connect(source,destination,key){
+    this.clearLink();
+    try{
+      this.graph=linkNodes(this.graph,source,destination,key);
+      this.selected=destination;this.rebuild();
+    }catch(e){this.notice(e.message);}
+  }
+  choosePort(el){
+    const next=this.socket(el),prev=this.pending;
+    if(el===prev?.el){this.clearLink();return;}
+    if(prev&&Boolean(prev.key)!==Boolean(next.key)){
+      const [input,out]=prev.key?[prev,next]:[next,prev];
+      this.connect(out.id,input.id,input.key);
+    }else{
+      this.clearLink();this.pending=next;
+      el.classList.add('gn-active');this.notice();
+    }
+  }
+  startDrag(e){
+    if(e.button!==0||this.drag)return;
+    this.togglePicker(false);
+    const card=e.target.closest('.gn-card');
+    const port=e.target.closest('.gn-port');
+    const id=card?.dataset.id;
+    this.select(id);
+    if(!port&&e.target.closest('input,select,button:not(.gn-handle),label'))return;
+    const n=this.get(id);
+    if(port){
+      if(this.pending){this.choosePort(port);return;}
+      this.choosePort(port);
+    }else this.clearLink();
+    e.preventDefault();
+    this.board.focus({preventScroll:true});
+    if(e.isTrusted)this.board.setPointerCapture(e.pointerId);
+    this.drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,n,port,x:n?.x??this.tx,y:n?.y??this.ty};
+  }
+  move(e){
+    const d=this.drag;
+    if(d&&e.pointerId!==d.id)return;
+    if(this.pending){
+      this.edges(this.local(e.clientX,e.clientY));
+      return;
+    }
+    if(!d||d.port)return;
+    const dx=e.clientX-d.sx,dy=e.clientY-d.sy;
+    if(d.n){
+      d.n.x=clamp(Math.round(d.x+dx/this.zoom),-1e5,1e5);
+      d.n.y=clamp(Math.round(d.y+dy/this.zoom),-1e5,1e5);
+      this.position(d.n);this.edges();
+    }else{
+      this.tx=d.x+dx;this.ty=d.y+dy;this.camera();
+    }
+  }
+  finish(e,cancel=false){
+    const d=this.drag;
+    if(!d||d.id!==e.pointerId)return;
+    this.drag=null;
+    if(this.board.hasPointerCapture(d.id))this.board.releasePointerCapture(d.id);
+    if(d.port){
+      const end=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn-port');
+      if(!cancel&&end&&end!==d.port)this.choosePort(end);
+      else if(cancel||Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>6)this.clearLink();
+    }else if(d.n){
+      if(cancel){d.n.x=d.x;d.n.y=d.y;this.position(d.n);this.edges();}
+      else if(this.zoom<.85&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<5){
+        d.n.x=d.x;d.n.y=d.y;this.position(d.n);
+        this.focusCard(d.n);
+      }else this.commit();
+    }
+  }
+  focusCard(n){
+    this.select(n.id);
+    const card=this.cards.get(n.id);
+    this.zoom=Math.min(1.22,(this.board.clientWidth-42)/card.offsetWidth,(this.board.clientHeight-36)/card.offsetHeight);
+    this.tx=this.board.clientWidth/2-(n.x+card.offsetWidth/2)*this.zoom;
+    this.ty=this.board.clientHeight/2-(n.y+card.offsetHeight/2)*this.zoom;
+    this.camera();this.edges();
+  }
+  arrange(){
+    const columns=new Map();
+    const depth=n=>{
+      if(!columns.has(n.id))columns.set(n.id,Math.max(0,...Object.values(n.inputs).map(id=>depth(this.get(id))+1)));
+      return columns.get(n.id);
+    };
+    const rows=[];
+    for(const n of this.graph.nodes)(rows[depth(n)]??=[]).push(n);
+    for(const [i,col] of rows.entries()){
+      let y=0;
+      for(const n of col.sort((a,b)=>a.y-b.y)){
+        n.x=270*i;n.y=y;
+        y+=this.cards.get(n.id).offsetHeight+36;
+      }
+      for(const n of col){n.y-=Math.round(y/2);this.position(n);}
+    }
+    this.fit();this.commit();
+  }
+  add(type,copy){
+    if(this.graph.nodes.length>=graphLimits.nodes){this.notice('ノードは64個までです。');return;}
+    const id=this.id();
+    const x=Math.round((this.board.clientWidth/2-this.tx)/this.zoom)-95;
+    const y=Math.round((this.board.clientHeight/2-this.ty)/this.zoom)-70;
+    const n=copy?{...structuredClone(copy),id,x:copy.x+32,y:copy.y+52}:createNode(type,id,x,y);
+    if(type==='snapshot'&&!copy)n.shapes=this.snapshot;
+    if(!copy&&'x' in n.values){
+      n.values.x=this.paper.x+this.paper.width/2;n.values.y=this.paper.y+this.paper.height/2;
+    }
+    const output=this.graph.nodes.find(t=>t.type==='output');
+    const first=this.graph.nodes.length===1;
+    if(first){n.x=output.x-270;n.y=output.y;}
+    else{
+      const overlaps=(a,b)=>Math.abs(a.x-b.x)<205&&Math.abs(a.y-b.y)<Math.max(this.cards.get(b.id).offsetHeight,190)+12;
+      // Prefer free space beside the current selection, then below the graph.
+      if(!copy&&this.get(this.selected)){
+        const prev=this.get(this.selected);n.x=prev.x+267;n.y=prev.y;
+      }
+      while(this.graph.nodes.some(b=>overlaps(n,b)))n.y+=70;
+    }
+    n.x=clamp(n.x,-1e5,1e5);n.y=clamp(n.y,-1e5,1e5);
+    const graph={...this.graph,nodes:[...this.graph.nodes,n]};
+    try{
+      validateGraph(graph);
+      this.graph=!output.inputs.geometry&&nodeTypes[type].output==='geometry'?linkNodes(graph,id,output.id,'geometry'):graph;
+    }catch(e){this.notice(e.message);return;}
+    this.selected=id;this.rebuild();this.fit();
+  }
+  remove(){
+    if(!this.get(this.selected)||this.get(this.selected).type==='output')return;
+    this.graph.nodes=this.graph.nodes.filter(n=>n.id!==this.selected);
+    for(const n of this.graph.nodes)for(const key of Object.keys(n.inputs))if(n.inputs[key]===this.selected)delete n.inputs[key];
+    this.rebuild();
+  }
+  togglePicker(show){
+    this.picker.hidden=!show;
+    this.action('add').setAttribute('aria-expanded',String(show));
+    if(!show)return;
+    this.clearLink();
+    this.search.value='';this.palette();this.search.focus();
+  }
+  palette(){
+    const list=this.find('.gn-list'),groups=new Map();
+    list.replaceChildren();
+    for(const [type,s] of Object.entries(nodeTypes)){
+      if(!s.output||type==='snapshot'&&!this.snapshot)continue;
+      if(!(type+s.label+s.category).toLowerCase().includes(this.search.value.trim().toLowerCase()))continue;
+      if(!groups.has(s.category)){
+        const group=node('section','');group.append(node('h4','',s.category));
+        groups.set(s.category,group);list.append(group);
+      }
+      const item=button(s.label,'gn-item',s.label);
+      item.dataset.add=type;item.dataset.kind=s.output;
+      item.onclick=()=>{this.togglePicker(false);this.add(type);this.board.focus();};
+      groups.get(s.category).append(item);
+    }
+    if(!groups.size)list.append(node('p','','一致するノードはありません。'));
+  }
+  load(graph){
+    this.graph=graph;this.selected=graph.nodes[0].id;
+    this.rebuild();this.fit();
+  }
+  async import(file){
+    if(!file)return;
+    try{
+      if(file.size>graphLimits.bytes)throw Error('ファイルが大きすぎます。');
+      const stack=this.stack;
+      const graph=parseGraph(await file.text());
+      if(this.root.open&&stack===this.stack)this.load(graph);
+    }catch(e){this.notice('読込失敗　'+e.message);}
+  }
+  save(){
+    const data=new Blob([JSON.stringify(this.graph)],{type:'application/json'});
+    if(data.size>graphLimits.bytes){this.notice('ノードの保存上限を超えました。');return;}
+    const link=node('a');link.href=URL.createObjectURL(data);
+    link.download='vector-nodes.json';link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+  }
+  apply(){
+    if(this.action('apply').disabled)return;
+    try{
+      if(this.revision!==window.DrawingDocument.revision)throw Error('図面が切り替わりました。開き直してください。');
+      applyGraph(this.canvas,this.graph,this.target);
+      this.root.close();
+    }catch(e){this.showError(e.message);}
+  }
+  key(e){
+    e.stopPropagation();
+    const key=e.key.toLowerCase();
+    if(key==='escape'){
+      e.preventDefault();
+      if(!this.picker.hidden)this.togglePicker(false);
+      else if(this.drag)this.finish({pointerId:this.drag.id,clientX:0,clientY:0},true);
+      else if(this.pending)this.clearLink();
+      else this.root.close();
+      return;
+    }
+    if(e.target===this.search&&key==='enter'){this.find('.gn-item')?.click();return;}
+    if(e.target.matches('input,select'))return;
+    if((e.ctrlKey||e.metaKey)&&['z','y'].includes(key)){
+      e.preventDefault();this.history(key==='y'||e.shiftKey?1:-1);
+    }else if(key==='backspace'||key==='delete'){
+      e.preventDefault();this.remove();
+    }else if(e.shiftKey&&key==='a'){e.preventDefault();this.togglePicker(true);}
+  }
+  wireEvents(){
+    const file=this.find('[type=file]');
+    const actions={
+      undo:()=>this.history(-1),redo:()=>this.history(1),cancel:()=>this.root.close(),apply:()=>this.apply(),
+      load:()=>file.click(),save:()=>this.save(),add:()=>this.togglePicker(this.picker.hidden),
+      fit:()=>this.fit(),in:()=>this.zoomAt(this.zoom*1.2),out:()=>this.zoomAt(this.zoom/1.2),actual:()=>this.zoomAt(1),
+      arrange:()=>this.arrange(),delete:()=>this.remove(),copy:()=>{const n=this.get(this.selected);if(n)this.add(n.type,n);},
+      route:()=>this.connect(this.selected,this.graph.nodes.find(n=>n.type==='output').id,'geometry'),
+      paper:()=>{const b=this.action('paper');b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));this.refresh();}
+    };
+    for(const [name,action] of Object.entries(actions))this.action(name).onclick=action;
+    this.find('#gn-examples').onchange=e=>{
+      const name=e.target.value;e.target.value='';
+      if(name)this.load(exampleGraph(name,this.paper));
+    };
+    file.onchange=()=>{this.import(file.files[0]);file.value='';};
+    this.search.oninput=()=>this.palette();
+    this.root.addEventListener('keydown',e=>this.key(e));
+    this.root.addEventListener('keyup',e=>e.stopPropagation());
+    this.root.addEventListener('pointerdown',e=>{
+      if(!e.target.closest('.gn-picker,[data-do=add]'))this.togglePicker(false);
+    });
+    this.root.addEventListener('close',()=>{this.togglePicker(false);this.drag=null;this.preview.replaceChildren();});
+    this.board.addEventListener('pointerdown',e=>this.startDrag(e));
+    this.board.addEventListener('pointermove',e=>this.move(e));
+    this.board.addEventListener('pointerup',e=>this.finish(e));
+    this.board.addEventListener('pointercancel',e=>this.finish(e,true));
+    this.board.addEventListener('click',e=>{
+      if(e.detail===0&&e.target.matches('.gn-port'))this.choosePort(e.target);
+    });
+    this.board.addEventListener('wheel',e=>{
+      e.preventDefault();
+      if(e.target.matches('input,select'))return;
+      const rect=this.board.getBoundingClientRect();
+      this.zoomAt(this.zoom*Math.exp(-.0016*e.deltaY),e.clientX-rect.x,e.clientY-rect.y);
+    },{passive:false});
+    new ResizeObserver(()=>{
+      if(!this.root.open||this.find('input:focus'))return;
+      this.fit();
+    }).observe(this.board);
+  }
+}
+
+let editor;
+document.getElementById('nodes-btn').onclick=()=>{
+  try{editor??=new GeometryNodes();editor.open();}
+  catch(error){window.alert('ノードを開けません。'+error.message);}
+};
+if(new URLSearchParams(location.search).get('example')==='nodes'){
+  document.addEventListener('DOMContentLoaded',()=>document.getElementById('nodes-btn').click());
+}

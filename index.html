@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vector | ベクターエディタ</title>
     <link rel="stylesheet" href="src/ui/studio.css">
+    <link rel="stylesheet" href="src/ui/geometryNodes.css">
     <style>
       .marquee-selection {
         fill: rgba(74, 144, 226, 0.15);
@@ -43,6 +44,7 @@
         <div class="flyout" id="alignment-button-stack"></div>
       </details>
       <div class="spacer"></div>
+      <button id="nodes-btn" data-icon="nodes" aria-label="ジオメトリノード" title="ジオメトリノードを開く">ノード</button>
       <a title="演算室を開く" class="lab-link" href="geometry.html" target="_blank" rel="noopener" data-icon="lab">演算室<span data-icon="external"></span></a>
       <div id="file-controls-group"><div id="file-controls-stack" class="action-row">
         <details class="menu" id="file-menu">
@@ -223,5 +225,6 @@
     <script src="src/core/App.js"></script>
     <script src="src/main.js"></script>
     <script type="module" src="src/ui/studio.js"></script>
+    <script type="module" src="src/ui/GeometryNodes.js"></script>
   </body>
 </html>
