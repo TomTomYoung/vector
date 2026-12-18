@@ -1,4 +1,4 @@
-import {category,number,geometry,pair,choices,assert,tau,deg,mix,lerp} from './kit.js';
+import {category,number,positive,port,geometry,pair,choices,assert,tau,deg,mix,lerp} from './kit.js';
 import {segmentsOf,rememberCurve,maskOf,ringsOf,bandsOf,wrappers} from './contours.js';
 import {wrap} from './layers.js';
 
@@ -51,7 +51,33 @@ function pose(p){
   const u=(c*h-s)*p.sy,v=(s*h+c)*p.sy;
   return wrap(p.geometry,{matrix:[a,b,u,v,p.dx+p.cx-a*p.cx-u*p.cy,p.dy+p.cy-b*p.cx-v*p.cy]});
 }
+// The two links start at (0,0), along local +Y. Project their common
+// joint onto the screen after rotating the bend plane about the base-tip line.
+// Both pieces meet at the same point, even when the target is out of reach.
+function twoLink(p){
+  const {x,y,first:a,second:b}=p;
+  const dx=p.tx-x,dy=p.ty-y,d=Math.hypot(dx,dy);
+  const u=d?dx/d:0,v=d?dy/d:1;
+  const length=Math.min(a+b,Math.max(Math.abs(a-b),d));
+  const along=length?(length+(a-b)*(a+b)/length)/2:0;
+  const normal=Math.sqrt(Math.max(0,(a-along)*(a+along)))*Math.cos(p.roll*deg)*(p.side==='left'?1:-1);
+  const ex=x+u*along-v*normal,ey=y+v*along+u*normal;
+  const tx=x+u*length,ty=y+v*length;
+  function align(shapes,x,y,dx,dy,rest){
+    const len=Math.hypot(dx,dy);
+    return wrap(shapes,{matrix:[len?dy/len:v,len?-dx/len:-u,dx/rest,dy/rest,x,y]});
+  }
+  const c=Math.cos(p.angle*deg),s=Math.sin(p.angle*deg);
+  return [...align(p.a,x,y,ex-x,ey-y,a),...align(p.b,ex,ey,tx-ex,ty-ey,b),
+    ...wrap(p.tip,{matrix:[c,s,-s,c,tx,ty]})];
+}
+
 export const motionNodes={
+  twoLink:draw('2リンクの逆運動学',{a:port('根元の図形'),b:port('先の図形'),tip:port('先端の図形'),
+    x:number('根元 X',400),y:number('根元 Y',200),tx:number('目標 X',300),ty:number('目標 Y',340),
+    first:positive('根元の長さ',120),second:positive('先の長さ',110),
+    side:choices('曲げる側',{left:'左',right:'右'},'left'),roll:number('曲げ面の傾き °',0,-90,90),angle:number('先端の角度 °',0)},
+    twoLink,'2本の部材をつなぎ目標に合わせます。各部材は原点から下向きに描きます。傾きで奥行きを表し、届かない目標では可動域の端で止まります。'),
   time:scalar('時間 t',{speed:number('倍率',1,-100,100),offset:number('開始秒',0)},(p,n,clock)=>clock.time*p.speed+p.offset,
     '再生位置を秒で出力します。倍率と開始秒を変えて、複数の動きに時間差をつけられます。'),
   oscillate:scalar('周期で揺らす',{t,period:number('周期 秒',3,.001,1e5),amplitude:number('振幅',1),phase:number('位相 °',0),

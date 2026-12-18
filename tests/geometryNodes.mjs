@@ -529,6 +529,23 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     assert(g.nodes.find(n=>n.id==='phrase').samples.length===2*(size+1),'key history');
     assert(!output().querySelector('image,animate,script')&&output().querySelector('mask'),'static SVG');
   });
+  await check('Boxing shares joint artwork, updates matrices and reopens at the selected punch',async()=>{
+    await start();click('#nodes-btn');preset('boxing');
+    const seek=t=>{
+      const slider=q('.gn-time [type=range]');slider.value=t;
+      slider.dispatchEvent(new w.Event('input',{bubbles:true}));
+    };
+    seek(0);
+    const pose=()=>[...doc.querySelectorAll('.gn-paper g[transform]')].map(el=>el.getAttribute('transform')).join('');
+    const rest=pose();seek(1.1);const jab=pose();seek(2.44);
+    assert(rest!==jab&&jab!==pose()&&paths()>0,'three poses');
+    click('[data-id=rearArmGroup] .gn-open');
+    assert(!q('[data-id=rearArm]').hidden,'joint is editable');
+    action('apply');await tick();
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    assert(graph().timeline.time===2.44&&!output().querySelector('image,script'),'vector frame');
+    assert(graph().nodes.filter(n=>n.type==='twoLink').length===4,'four chains');
+  });
   await check('One light drives both ink and surface, while pressure stays independently editable',async()=>{
     await start();click('#nodes-btn');preset('relitPortrait');
     const paths=()=>[...doc.querySelectorAll('.gn-paper path')].map(p=>p.getAttribute('d')).join('');

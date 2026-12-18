@@ -59,7 +59,7 @@ test('Every example reopens with the same contours at a nonzero page origin',()=
     relitPortrait:313,relitInk:1,orbitalInk:11,inkExposure:1,paintStudy:4,
     litPortrait:296,litStudio:129,litCells:10,inkSamples:1,
     crossWeave:10,curveLight:149,flowRibbon:104,tideMap:61,lineEclipse:80,
-    inkThreads:9,inkVeil:65,inkShine:109,inkWave:1,inkEye:16,blueInk:263,portrait2:352,portrait2v2:545,portrait2v3:549,timeDemo:2,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};
+    inkThreads:9,inkVeil:65,inkShine:109,inkWave:1,inkEye:16,blueInk:263,portrait2:352,portrait2v2:545,portrait2v3:549,timeDemo:2,boxing:359,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};
   for(const name of ['flower','mesh','stars',...Object.keys(extraExamples)]){
     const g=exampleGraph(name,{x:-220,y:100,width:800,height:600});
     const {shapes}=evaluateGraph(g);

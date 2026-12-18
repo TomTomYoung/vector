@@ -24,6 +24,23 @@ export function motionPreview(graph){
         return r=>draw.forEach(update=>update(r));
       }
     }
+    if(n.type==='twoLink'&&['a','b','tip'].every(k=>results.get(n.inputs[k]).length)){
+      const parts=['a','b','tip'].map(key=>{
+        const g=group(),source=n.inputs[key];parent.append(g);
+        return {g,source,update:branch(source,g,results)};
+      });
+      return r=>{
+        let start=0;
+        for(const part of parts){
+          const count=r.get(part.source).length;
+          if(count){
+            const frame=r.get(id)[start][wrappers][0];
+            part.g.setAttribute('transform','matrix('+frame.matrix.join(' ')+')');
+          }
+          part.update(r);start+=count;
+        }
+      };
+    }
     if(n.type==='layerPose'||n.type==='layerStrength'){
       const g=group();parent.append(g);
       const draw=branch(n.inputs.geometry,g,results);

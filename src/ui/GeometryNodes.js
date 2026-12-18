@@ -200,7 +200,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
-      ['時間と動き',['portrait2v3','timeDemo']],
+      ['時間と動き',['boxing','portrait2v3','timeDemo']],
       ['光と線・着色の逆算',['relitPortrait','relitInk','orbitalInk','inkExposure','paintStudy']],
       ['筆圧と立体照明',['litPortrait','litStudio','litCells','inkSamples']],
       ['交差と距離場',['crossWeave','curveLight','flowRibbon','tideMap','lineEclipse']],
@@ -248,7 +248,7 @@ class GeometryNodes {
     this.find('.gn-portrait').replaceChildren();
     this.regions=this.graph.nodes.some(n=>n.type==='pathLayer')&&!this.studio;this.handles.reset();
     this.grouping.reset();this.root.showModal();this.rebuild();this.fit();
-    if(!graph&&start==='portrait2v3'&&new URLSearchParams(location.search).get('stage')==='1')this.playback.stage(true);
+    if(!graph&&['boxing','portrait2v3'].includes(start)&&new URLSearchParams(location.search).get('stage')==='1')this.playback.stage(true);
     if(!graph)this.playback.autoplay();
     if(warning)this.notice('選択図形を読み込めません。'+warning);
     if(!this.studio&&!this.regions)this.board.focus({preventScroll:true});
@@ -672,7 +672,7 @@ class GeometryNodes {
     this.fit();this.commit();
   }
   add(type,copy){
-    if(this.graph.nodes.length>=graphLimits.nodes){this.notice('ノードは256個までです。');return;}
+    if(this.graph.nodes.length>=graphLimits.nodes){this.notice('ノードは'+graphLimits.nodes+'個までです。');return;}
     const id=this.id();
     const x=Math.round((this.board.clientWidth/2-this.tx)/this.zoom)-95;
     const y=Math.round((this.board.clientHeight/2-this.ty)/this.zoom)-70;

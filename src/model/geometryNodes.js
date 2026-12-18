@@ -139,7 +139,7 @@ export function createNode(type,id,x,y,overrides={},inputs={}){
   return n;
 }
 export function validateGraph(graph){
-  assert(record(graph)&&graph.version===1&&Array.isArray(graph.nodes)&&graph.nodes.length>=1&&graph.nodes.length<=graphLimits.nodes,'版1のノードデータを指定してください（上限256個）。');
+  assert(record(graph)&&graph.version===1&&Array.isArray(graph.nodes)&&graph.nodes.length>=1&&graph.nodes.length<=graphLimits.nodes,'版1のノードデータを指定してください（上限'+graphLimits.nodes+'個）。');
   if(graph.timeline!==undefined)checkTimeline(graph.timeline);
   const nodes=new Map();
   for(const n of graph.nodes){
