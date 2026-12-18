@@ -230,6 +230,64 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     click('[data-view=side]');action('apply');await tick();
     assert(output()===g&&g.querySelectorAll('clipPath').length===1,'in-place');
   });
+  await check('Nested group cards preserve external wires, undo, edits and SVG reopening',async()=>{
+    await start();click('#nodes-btn');
+    const panel='.gn-group-panel',name=()=>q(panel+' input');
+    function group(title,ids){
+      action('groups');name().value=title;
+      for(const box of doc.querySelectorAll('.gn-group-list input'))if(box.checked!==ids.includes(box.value))box.click();
+      action('makeGroup');
+      assert(q(panel).hidden,'group created');
+    }
+    group('種',['petal']);group('花',['group1','ring']);
+    assert(paths()===18&&q('[data-id=petal]').hidden,'preview survives');
+    assert(q('[data-id=group2] [data-node=ring]')&&q('.gn-links').children.length===3,'boundary ports');
+    click('[data-id=group2] .gn-open');
+    assert(q('[data-id=group1]')&&!q('[data-id=ring]').hidden,'inside');
+    edit('ring-count',12);assert(paths()===12,'child edit');
+    action('manage');name().value='全体の花';action('makeGroup');
+    assert(q('[aria-current=page][data-scope=group2]').textContent==='全体の花','renamed');
+    action('manage');action('ungroup');
+    assert(!q('[data-id=group2]')&&q('[data-id=group1]'),'children promoted');
+    action('undo');assert(q('[data-id=group2]'),'undo ungroup');
+    action('redo');assert(!q('[data-id=group2]'),'redo ungroup');
+    action('undo');action('flat');
+    assert(!q('[data-id=petal]').hidden&&!q('[data-id=group2]'),'flat view');
+    action('flat');
+    click('[data-id=group2] [data-node=petal]');click('[data-id=end] [data-input=geometry]');
+    assert(paths()===1,'wire from collapsed output');
+    action('undo');assert(paths()===12,'undo rewiring');
+    action('apply');await tick();
+    const saved=graph();
+    assert(saved.groups[1].members.includes('group1')&&saved.groups[1].title==='全体の花','saved metadata');
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    click('[data-id=group2] .gn-open');click('[data-id=group1] .gn-open');
+    assert(paths()===12&&!q('[data-id=petal]').hidden&&q('.gn-path [data-scope=group2]'),'reopened hierarchy');
+    click('[data-id=petal] .gn-handle');
+    action('copy');assert(q('[data-id=n1]')&&!q('[data-id=n1]').hidden,'copy stays inside');
+    action('delete');click('[data-scope=""]');
+    assert(q('[data-id=group2]')&&paths()===12,'root');
+    action('cancel');
+  });
+  await check('Group navigation and moves support the generic drawing and cross-boundary edits',async()=>{
+    await start();click('#nodes-btn');preset('blueInk');
+    click('[data-id=faceGroup] .gn-open');
+    for(const id of ['eyesGroup','noseGroup','mouthGroup'])assert(q('[data-id='+id+'] .gn-open'),id);
+    action('groups');click('.gn-group-list [value=noseGroup]');
+    q('.gn-move select').value='noseGroup';action('moveItems');
+    assert(q('.gn-group-panel output').textContent.includes('自分自身'),'blocked self nesting');
+    q('.gn-move select').value='mouthGroup';action('moveItems');
+    assert(q('[data-scope=mouthGroup]')&&q('[data-id=noseGroup]'),'moved group');
+    action('undo');
+    const jump=q('#gn-jump');jump.value='irisGroup';jump.dispatchEvent(new w.Event('change'));
+    assert(!q('[data-id=iris]').hidden&&q('.gn-path [data-scope=eyesGroup]'),'jump to nested group');
+    action('flat');
+    const visible=[...doc.querySelectorAll('.gn-card:not([hidden])')];
+    assert(visible.length===64&&new Set(visible.map(el=>el.style.left+','+el.style.top)).size===64,'flat view has independent positions');
+    action('flat');assert(q('[data-scope=irisGroup]'),'return');
+    action('cancel');
+  });
   await check('Ordinary curves drive a complete drawing and their handles commit a single undo step',async()=>{
     await start();click('#nodes-btn');preset('blueInk');
     assert(!q('[data-type=portrait]')&&!q('[data-type=eyes]')&&q('[data-type=curveFace]'),'generic graph');

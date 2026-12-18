@@ -6,7 +6,7 @@ export function drawingExample(name,add,cx,cy,width,height){
   const s=.9*Math.min(width/(close?150:strip?290:560),height/(close?125:strip?460:800));
   const X=x=>cx+s*(x-(close?396:strip?434:290)),Y=y=>cy+s*(y-(close?415:strip?330:440));
   const pts=c=>c.map((a,i)=>+(i%2?Y(a):X(a)).toFixed(4));
-  const labels={upper:'上側の曲線',lower:'下側の曲線',rim:'白目の輪郭',white:'白目の影',iris:'虹彩の形',ocean:'虹彩の色',spark:'瞳の反射',pupil:'瞳孔の形',black:'瞳孔の色',glint:'光のにじみ',pinlights:'反射の輪郭',reflections:'虹彩の合成',window:'まぶたで切り抜く',liner:'上まつ毛の太さ',lashes:'目尻',folds:'まぶたの線',browLine:'眉の曲線',brow:'眉の太さ',ridges:'眉とまぶた',eyeLayer:'片側の合成',both:'左右に反転',back:'後ろ髪の輪郭',navy:'後ろ髪の陰影',neck:'首の輪郭',warmth:'顎下の影',fabric:'襟と肩',cloth:'布のグラデーション',pleats:'しわの曲線',foldLight:'布の反射',ears:'耳',background:'奥の合成',outline:'顔の輪郭',skin:'肌の陰影',cheek:'頬の赤み',cheeks:'頬を反転',smile:'口と鼻',rimLight:'輪郭の反射',features:'顔の合成',sprouts:'跳ね毛の曲線',shimmer:'跳ね毛の反射',picture:'全体の合成'};
+  const labels={upper:'上側の曲線',lower:'下側の曲線',rim:'白目の輪郭',white:'白目の影',iris:'虹彩の形',ocean:'虹彩の色',spark:'瞳の反射',pupil:'瞳孔の形',black:'瞳孔の色',glint:'光のにじみ',pinlights:'反射の輪郭',reflections:'虹彩の合成',window:'まぶたで切り抜く',liner:'上まつ毛の太さ',lashes:'目尻',folds:'まぶたの線',browLine:'眉の曲線',brow:'眉の太さ',ridges:'眉とまぶた',eyeLayer:'片側の合成',both:'左右に反転',back:'後ろ髪の輪郭',navy:'後ろ髪の陰影',neck:'首の輪郭',warmth:'顎下の影',fabric:'襟と肩',cloth:'布のグラデーション',pleats:'しわの曲線',foldLight:'布の反射',ears:'耳',background:'奥の合成',outline:'顔の輪郭',skin:'肌の陰影',cheek:'頬の赤み',cheeks:'頬を反転',smile:'口の線',noseLine:'鼻の線',earLines:'耳の内側',expression:'口と鼻の合成',details:'細部の合成',rimLight:'輪郭の反射',features:'顔の合成',sprouts:'跳ね毛の曲線',shimmer:'跳ね毛の反射',picture:'全体の合成'};
   for(const [key,text] of Object.entries({A:'外側の曲線',B:'内側の曲線',Base:'面を作る',Color:'色',Lines:'補間線',Slice:'反射の位置',Light:'反射の強さ',Bands:'線と反射',Out:'面と模様'})){
     labels['light'+key]='明部・'+text;labels['dark'+key]='暗部・'+text;
   }
@@ -130,12 +130,51 @@ export function drawingExample(name,add,cx,cy,width,height){
   gradient('skin','outline','#ffe2d4','#ffddcf','#f4b297',78,0,'radial');
   glow('cheek',222,474,65,35,'#ff8983',44);
   mirror('cheeks','cheek',306);
-  pen('smile',[[266,539,292,550,328,546,344,541],[305,489,304,492,306,494,306,498],[126,450,142,428,139,468,151,479],[137,468,128,479,154,496,154,490],[466,446,469,471,454,485,448,485]],null,'#9b5341',2);
+  pen('smile',[[266,539,292,550,328,546,344,541]],null,'#9b5341',2);
+  pen('noseLine',[[305,489,304,492,306,494,306,498]],null,'#9b5341',2);
+  pen('earLines',[[126,450,142,428,139,468,151,479],[137,468,128,479,154,496,154,490],[466,446,469,471,454,485,448,485]],null,'#9b5341',2);
   pen('rimLight',[[147,461,174,538,191,550,249,589],[459,480,444,532,414,563,364,589],[295,555,303,557,308,557,318,553]],null,'#fff5ed',3);
-  stack('features','skin','cheeks','rimLight','smile','both');
+  join('expression','smile','noseLine');
+  join('details','expression','earLines');
+  stack('features','skin','cheeks','rimLight','details','both');
   pen('sprouts',[[335,112,304,6,171,52,149,139,166,40,327,6,335,112],
     [335,112,361,51,438,75,479,123,434,44,346,47,335,112]],'#4978c1','#214974',1.1);
   gradient('shimmer','sprouts','#346097','#d5ffff','#194377',50,16);
   stack('picture','background','features','darkOut','lightOut','shimmer');
   finish('picture');
+  const byId=new Map(rows.flat().map(n=>[n.id,n]));
+  const groups=[];
+  function group(id,title,members){
+    const g={id,title,members,x:0,y:0};
+    groups.push(g);byId.set(id,g);
+  }
+  // Each column lists the siblings shown when the corresponding group opens.
+  function layout(...columns){
+    for(const [i,col] of columns.entries())for(const [j,key] of col.entries()){
+      const item=byId.get(key);
+      item.x=i*272;item.y=(j-(col.length-1)/2)*(col.every(id=>byId.get(id).members)?(col.includes('hairGroup')?192:174):410);
+    }
+  }
+  group('irisGroup','瞳',['iris','ocean','spark','pupil','black','glint','pinlights','reflections']);
+  layout(['iris','pupil'],['ocean','spark','black','glint','pinlights'],['reflections']);
+  group('eyesGroup','目',['upper','lower','rim','white','irisGroup','window','liner','lashes','folds','browLine','brow','ridges','eyeLayer','both']);
+  layout(['upper','lower','browLine'],['rim','irisGroup','liner','lashes','brow','folds'],['white','window','ridges'],['eyeLayer'],['both']);
+  group('noseGroup','鼻',['noseLine']);
+  group('mouthGroup','口',['smile']);
+  group('skinGroup','輪郭と肌',['outline','skin','cheek','cheeks','rimLight']);
+  layout(['outline','cheek'],['skin','cheeks','rimLight']);
+  group('faceGroup','顔',['eyesGroup','noseGroup','mouthGroup','skinGroup','earLines','expression','details','features']);
+  layout(['mouthGroup','noseGroup','eyesGroup'],['expression','earLines'],['skinGroup','details'],['features']);
+  for(const prefix of ['dark','light']){
+    group(prefix+'Group',prefix==='dark'?'暗部':'明部',[...depth.keys()].filter(id=>id.startsWith(prefix)));
+    layout(...[['A','B'],['Base','Lines'],['Color','Slice'],['Light'],['Bands'],['Out']].map(col=>col.map(k=>prefix+k)));
+  }
+  group('hairGroup','前髪',['darkGroup','lightGroup','sprouts','shimmer']);
+  layout(['sprouts'],['darkGroup','lightGroup','shimmer']);
+  group('clothGroup','服',['fabric','cloth','pleats','foldLight']);
+  layout(['fabric','pleats'],['cloth','foldLight']);
+  group('backGroup','後ろ髪・首・服',['back','navy','neck','warmth','ears','clothGroup','background']);
+  layout(['back','neck'],['navy','warmth','clothGroup','ears'],['background']);
+  layout(['backGroup','faceGroup','hairGroup'],['picture'],['end']);
+  return groups;
 }

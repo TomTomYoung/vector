@@ -1,3 +1,4 @@
+import {indexGroups} from './nodeGroups.js';
 import {drawingExamples,drawingExample} from './nodes/drawingExamples.js';
 import {ringsOf} from './nodes/contours.js';
 import {drawingNodes,checkLoops,checkStrokes} from './nodes/drawing.js';
@@ -136,6 +137,7 @@ export function validateGraph(graph){
     if(n.type==='penPaths')checkStrokes(n.strokes);
     nodes.set(n.id,n);
   }
+  if(graph.groups!==undefined)indexGroups(graph);
   const outputs=graph.nodes.filter(n=>n.type==='output');
   assert(outputs.length===1,'図面への出力ノードが1個必要です。');
   const visited=new Set(),active=new Set();
@@ -224,7 +226,8 @@ export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},
   const r=Math.max(1,Math.min(5000,paper.width,paper.height)/3);
   const nodes=[];
   const add=(...args)=>{const n=createNode(...args);nodes.push(n);return n;};
-  if(Object.hasOwn(drawingExamples,name))drawingExample(name,add,x,y,paper.width,paper.height);
+  let groups;
+  if(Object.hasOwn(drawingExamples,name))groups=drawingExample(name,add,x,y,paper.width,paper.height);
   else if(Object.hasOwn(portraits,name))portraitExample(name,add,x,y,paper.width,paper.height);
   else if(name==='flower'){
     add('ellipse','petal',0,0,{x,y,rx:r*.48,ry:r*.135});
@@ -251,6 +254,7 @@ export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},
   }else if(name==='empty')add('output','end',540,120);
   else buildExample(name,add,x,y,r);
   const graph={version:1,nodes};
+  if(groups)graph.groups=groups;
   validateGraph(graph);
   return graph;
 }
