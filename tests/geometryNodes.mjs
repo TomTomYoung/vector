@@ -479,6 +479,56 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     assert(n('screen').values.value===0&&n('look').values.value===-5,'restored edits');
     assert(n('cap').strokes.length&&n('filaments').inputs.light==='sun','editable curves and light');
   });
+  await check('Playback bar seeks, stops at the end and disappears on static drawings',async()=>{
+    await start();click('#nodes-btn');
+    const bar=q('.gn-time'),range=bar.querySelector('input[type=range]');
+    assert(bar.hidden,'static graph');
+    preset('timeDemo');click('[data-time=home]');
+    assert(!bar.hidden&&q('[data-time=mic]').hidden,'time without microphone');
+    const initial=q('.gn-paper [transform]').getAttribute('transform');
+    range.value=.75;range.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert(initial!==q('.gn-paper [transform]').getAttribute('transform'),'scrubbed transform');
+    click('.gn-time input[type=checkbox]');
+    const length=q('.gn-time input[type=number]');
+    length.value=.1;length.dispatchEvent(new w.Event('change'));
+    click('[data-time=play]');
+    for(let i=0;i<60&&q('[data-time=play]').getAttribute('aria-pressed')==='true';i++)await paint();
+    assert(+range.value===.1&&q('[data-time=play]').getAttribute('aria-pressed')==='false','one shot');
+    preset('portrait2v2');
+    assert(bar.hidden&&!q('#geometry-nodes').classList.contains('gn-has-time'),'static layout');
+    action('cancel');
+  });
+  await check('Motion study has editable keys, snapshots the selected frame and keeps the graph playable',async()=>{
+    await start();click('#nodes-btn');preset('portrait2v3');
+    const seek=t=>{
+      const el=q('.gn-time [type=range]');el.value=t;
+      el.dispatchEvent(new w.Event('input',{bubbles:true}));
+    };
+    seek(1.41);
+    assert(q('.gn-paper mask')&&q('.gn-paper [opacity="0"]')&&!q('.gn-paper image'),'masked eyelids');
+    assert(q('[data-time=mic]').getAttribute('aria-pressed')==='false','microphone off');
+    click('[data-time=stage]');assert(q('#geometry-nodes').classList.contains('gn-on-stage'),'stage');
+    click('[data-time=clean]');assert(!q('.gn-time').offsetHeight,'no controls');
+    click('.gn-paper');assert(q('.gn-time').offsetHeight,'restore controls');
+    click('[data-time=stage]');seek(.735);
+    click('[data-id=speech] .gn-open');click('[data-id=phrase] .gn-key-edit');
+    const d=q('.gn-keys'),count=()=>d.querySelectorAll('.gn-track > div').length;
+    const size=count();d.querySelector('footer button').click();
+    assert(count()===size+1,'insert');
+    const second=d.querySelector('.gn-track > div:nth-child(2) input');
+    const old=second.value;
+    second.value=0;second.dispatchEvent(new w.Event('input'));
+    assert(d.querySelector('[type=submit]').disabled,'reject equal times');
+    second.value=old;second.dispatchEvent(new w.Event('input'));d.querySelector('[type=submit]').click();
+    await tick();
+    action('undo');action('redo');seek(.8);
+    action('apply');await tick();
+    const svg=w.DrawingDocument.serialize();w.DrawingDocument.open(svg);
+    const g=graph();
+    assert(g.timeline.time===.8&&g.timeline.loop&&g.timeline.duration===12,'time saved');
+    assert(g.nodes.find(n=>n.id==='phrase').samples.length===2*(size+1),'key history');
+    assert(!output().querySelector('image,animate,script')&&output().querySelector('mask'),'static SVG');
+  });
   await check('One light drives both ink and surface, while pressure stays independently editable',async()=>{
     await start();click('#nodes-btn');preset('relitPortrait');
     const paths=()=>[...doc.querySelectorAll('.gn-paper path')].map(p=>p.getAttribute('d')).join('');

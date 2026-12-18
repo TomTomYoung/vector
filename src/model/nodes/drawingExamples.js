@@ -1,3 +1,4 @@
+import {liveStudy} from './liveStudy.js';
 import {alchanStudy} from './alchanStudy.js';
 import {portraitStudy} from './portraitStudy.js';
 import {relightExample,relightExamples} from './relightExamples.js';
@@ -6,12 +7,24 @@ import {fieldExample,fieldExamples} from './fieldExamples.js';
 import {inkExample,inkExamples} from './inkExamples.js';
 // Sample drawings are recipes, not node types. This module only assembles
 // editable input values and wires; none of it is used to evaluate a saved graph.
-export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',portrait2v2:'人物作例2 v2・アルちゃん',portrait2:'人物作例2 v1・夕風',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
+export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',timeDemo:'時間で動く振り子',portrait2v3:'人物作例2 v3・動くアルちゃん',portrait2v2:'人物作例2 v2・アルちゃん',portrait2:'人物作例2 v1・夕風',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
 export function drawingExample(name,add,cx,cy,width,height){
   if(Object.hasOwn(relightExamples,name))return relightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(lightExamples,name))return lightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(fieldExamples,name))return fieldExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(inkExamples,name))return inkExample(name,add,cx,cy,width,height,drawingExample);
+  if(name==='timeDemo'){
+    const r=Math.min(width,height),pivot=cy-r*.34;
+    add('time','clock',0,0);
+    add('oscillate','swing',265,0,{period:3,amplitude:36,phase:90},{t:'clock'});
+    add('line','string',0,250,{x1:cx,y1:pivot,x2:cx,y2:cy+r*.24});
+    add('ellipse','bob',0,520,{x:cx,y:cy+r*.24,rx:r*.083,ry:r*.083});
+    add('join','weight',265,400,{},{a:'string',b:'bob'});
+    add('layerPose','pendulum',535,95,{cx,cy:pivot},{geometry:'weight',angle:'swing'});
+    add('output','end',807,160,{},{geometry:'pendulum'});
+    return;
+  }
+  if(name==='portrait2v3')return liveStudy(add,cx,cy,width,height);
   if(name==='portrait2v2')return alchanStudy(add,cx,cy,width,height);
   if(name==='portrait2')return portraitStudy(add,cx,cy,width,height);
   if(name==='inkWave')return inkWave(add,cx,cy,width,height);

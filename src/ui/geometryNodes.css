@@ -378,3 +378,50 @@
 .gn-proof input[type=range] { flex:1; min-width:50px; accent-color:#14736e; }
 .gn-proof>div { display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; }
 .gn-proof>div label { gap:5px; }
+
+/* The transport belongs to the preview, including in the large stage view. */
+#geometry-nodes .gn-time { flex:none; border-top:1px solid var(--line); padding:9px; background:#f6f9fc; font-size:12px; color:#25405e; }
+#geometry-nodes .gn-time :is(.gn-trackbar,.gn-transport,.gn-live) { display:flex; align-items:center; gap:6px; }
+#geometry-nodes .gn-time :is(.gn-transport,.gn-live) { margin-top:6px; justify-content:space-between; }
+#geometry-nodes .gn-time :is(button,select,input[type=number]) { min-width:0; font:inherit; font-weight:600; padding:3px 7px; min-height:29px; height:29px; border:1px solid #cbd6e1; border-radius:6px; color:#23476c; background:white; }
+#geometry-nodes .gn-time button:hover { border-color:#3676a9; }
+#geometry-nodes .gn-time [data-time=play] { background:#116b6e!important; border-color:#116b6e; color:white!important; min-width:61px; }
+#geometry-nodes .gn-time [aria-pressed=true][data-time=mic] { color:white; background:#b33b24!important; }
+#geometry-nodes .gn-time label { display:flex; align-items:center; gap:2px; white-space:nowrap; }
+#geometry-nodes .gn-time input { accent-color:#12686f; margin:0; }
+#geometry-nodes .gn-time input[type=number] { width:49px; padding-inline:3px; }
+#geometry-nodes .gn-time :is(input[type=range],meter) { flex:1; min-width:25px; width:0; padding:0; }
+#geometry-nodes .gn-time output { min-width:48px; font-variant-numeric:tabular-nums; text-align:right; }
+#geometry-nodes .gn-time-note { margin-top:5px; color:#a33119; }
+#geometry-nodes.gn-has-time .gn-detail { min-height:84px; padding:10px 14px; }
+#geometry-nodes.gn-has-time .gn-paper { margin-block:4px; }
+#geometry-nodes.gn-on-stage { width:100vw; height:100dvh; border-radius:0; border:0; }
+#geometry-nodes.gn-on-stage :is(.gn-header,.gn-left,.gn-bar,.gn-detail,.gn-result,.gn-actions,.gn-portrait,.gn-regions) { display:none; }
+#geometry-nodes.gn-on-stage .gn-main { display:flex; }
+#geometry-nodes.gn-on-stage .gn-side { flex:1; width:100%; height:100%; border:none; }
+#geometry-nodes.gn-on-stage .gn-paper { margin:0; }
+#geometry-nodes.gn-on-stage .gn-time { display:flex; flex-wrap:wrap; justify-content:center; gap:10px 25px; padding:12px 18px; }
+#geometry-nodes:not(.gn-on-stage) [data-time=clean],#geometry-nodes.gn-clean .gn-time { display:none; }
+#geometry-nodes.gn-clean .gn-paper { cursor:none; }
+#geometry-nodes.gn-on-stage .gn-trackbar { flex:1 1 270px; max-width:520px; }
+#geometry-nodes.gn-on-stage .gn-time :is(.gn-transport,.gn-live) { margin:0; gap:12px; }
+#geometry-nodes.gn-on-stage .gn-live meter { min-width:55px; }
+.gn-track { max-height:33dvh; overflow:auto; display:grid; gap:6px; margin:10px 0; }
+.gn-track>div,.gn-track label { display:flex; align-items:center; gap:6px; font-size:12px; }
+.gn-track label { flex:1; min-width:0; }
+.gn-track input { width:100%; min-width:0; padding:5px; border:1px solid #c9d2de; border-radius:5px; }
+.gn-track button:first-child { width:62px; }
+.gn-keys canvas { cursor:crosshair; }
+@media (max-width:920px),(max-height:560px) {
+  #geometry-nodes.gn-has-time:not(.gn-on-stage) .gn-side { height:48%; }
+  #geometry-nodes.gn-has-time .gn-time { padding:5px 7px; font-size:11px; }
+  #geometry-nodes.gn-has-time .gn-time :is(.gn-live,.gn-transport) { margin-top:3px; }
+  #geometry-nodes.gn-has-time .gn-time :is(button,select,input[type=number]) { min-height:25px; height:25px; padding:2px 4px; }
+  #geometry-nodes.gn-has-time .gn-result { max-height:36px; overflow:auto; }
+}
+@media (max-height:590px) {
+  #geometry-nodes.gn-has-time:not(.gn-on-stage) .gn-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(246px,38%); }
+  #geometry-nodes.gn-has-time:not(.gn-on-stage) .gn-side { height:auto; }
+  #geometry-nodes.gn-has-time:not(.gn-on-stage) .gn-actions { position:static; flex-direction:row; }
+  #geometry-nodes.gn-has-time:not(.gn-on-stage) .gn-paper { margin:2px; }
+}
