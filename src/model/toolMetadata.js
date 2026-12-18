@@ -1,5 +1,9 @@
 // Standard implementations; update with doc/algorithms.md when changing an algorithm.
 export const toolMetadata = Object.freeze({
+  exactSegmentContact: {label:'厳密有理数',algorithm:'行列式と有理数補間。交点と重なりを既約分数で構成',source:'src/model/exactConstruction.js'},
+  exactConvexIntersection: {label:'厳密有理数',algorithm:'Sutherland–Hodgman法と靴紐公式。頂点と面積を既約分数で構成',source:'src/model/exactConstruction.js'},
+  qualityMesh: {label:'品質メッシュ',algorithm:'制約付きドロネー再分割・外心挿入・境界二分。角度と面積を再検査',source:'src/model/qualityMesh.js'},
+  compareSplineBranch: {label:'NURBSの枝',algorithm:'基準の有限区間で同次ベジェ係数を比較し偏差上限を評価',source:'src/model/splineReferenceBudget.js'},
   "select": {
     "label": "標準",
     "algorithm": "単体IDの選択・反転。モデルのbounds入力は境界箱の完全包含。GUIの線・塗りのヒット判定は別の選択アダプターが担当",

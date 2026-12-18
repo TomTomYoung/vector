@@ -51,6 +51,12 @@ const groups = {
     bezierIntersections: ["ベジェ同士の交点と重なり", {
       first: [p(0,0),p(2,4),p(4,0)], second: [p(0,1),p(4,1)],
     }],
+    exactSegmentContact: ['厳密な線分交点・重なり（分数）',{first:[p(0,0),p(1,1)],second:[p(0,1),p(1,-1)]}],
+    exactConvexIntersection: ['厳密な凸多角形の共通部分と面積',{first:square,second:[p('1/3',1),p(5,1),p('1/3',3)]}],
+    qualityMesh: ['品質メッシュ（最小角度・最大面積）',{points:square,edges:[[0,1],[1,2],[2,3],[3,0]],clipExterior:true,minAngle:20,maxArea:1,maxSteiner:64}],
+    compareSplineBranch: ['NURBSの枝ごとの基準曲線比較',{branchIndex:1,
+      reference:{degree:1,points:[p(0,0),p(1,1),p(2,0),p(3,1)],weights:[1,1,-1,-1]},
+      current:{degree:1,points:[p(0,.1),p(1,1),p(2,0),p(3,1)],weights:[1,1,-1,-1]}}],
     solveConstraints: ["距離・直交などの寸法拘束", {
       points: [p(0,0),p(3,1),p(3,4)], fixed: [0], constraints: [
         {type: "distance", a: 0, b: 1, value: 4}, {type: "horizontal", a: 0, b: 1},

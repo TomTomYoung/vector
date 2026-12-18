@@ -1,7 +1,7 @@
 // Exact signs of determinants of the supplied binary64 coordinates (not exact constructions).
 // BigInt dyadic arithmetic; this is not Shewchuk's adaptive expansion algorithm.
 const buffer = new ArrayBuffer(8), view = new DataView(buffer);
-function dyadic(value) {
+export function dyadic(value) {
   if (!Number.isFinite(value)) throw new TypeError('厳密判定には有限座標が必要です。');
   view.setFloat64(0, value);
   const bits = view.getBigUint64(0), exponent = Number((bits >> 52n) & 2047n);

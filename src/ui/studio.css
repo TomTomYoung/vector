@@ -162,6 +162,7 @@ kbd { display: inline-block; background: #fff; font-size: 11px; line-height: 17p
 .quick-tools button:hover { color: var(--active); border-color: #f5a285; background: var(--tint); }
 .start :is(a,button) { pointer-events: auto; }
 .start a { margin-top: 20px; text-decoration: none; color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.example-links { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
 .start a:hover { color: var(--active); text-decoration: underline; }
 .guide-bar { gap: 12px; border-top: 1px solid var(--line); min-height: 46px; padding: 6px 16px; font-size: 12.5px; background: white; }
 #current-tool { display: inline-flex; align-items: center; gap: 7px; padding-right: 12px; border-right: 1px solid var(--line); color: var(--active); white-space: nowrap; }
@@ -232,6 +233,12 @@ kbd { display: inline-block; background: #fff; font-size: 11px; line-height: 17p
 }
 #tool-properties-panel button:enabled:hover, #layer-settings-dialog button:hover { background: var(--tint); border-color: #efab90; color: var(--active); }
 #tool-properties-panel p { margin: 8px 0; line-height: 1.65; font-size: 12.5px; }
+#tool-properties-panel [data-geometry-editor] :is(input,select) { max-width: 100%; margin-block: 3px; }
+[data-geometry-editor=mesh] label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#tool-properties-panel [data-geometry-editor=mesh] button:last-of-type,
+#tool-properties-panel [data-constraint-action=apply] { background: var(--active); color: white; border-color: transparent; }
+#tool-properties-panel [data-spline-editor] fieldset { min-width: 0; }
+#tool-properties-panel [data-spline-editor] :is(select,input,textarea) { max-width: 100%; }
 #tool-properties-panel details { margin: 10px 0; padding: 9px; background: #f9fafc; border: 1px solid var(--line); border-radius: 6px; }
 #tool-properties-panel summary { font-weight: 600; }
 #instructions li::marker { color: var(--accent); }

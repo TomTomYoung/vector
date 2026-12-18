@@ -1,3 +1,9 @@
+import {renderExactPair} from '../ui/ExactPair.js';
+import {ConstraintEditor} from '../ui/ConstraintEditor.js';
+import {MeshEditor} from '../ui/MeshEditor.js';
+import {GpuCurveView} from '../ui/GpuCurveView.js';
+import {readBezierChain} from '../adapters/gpuBezier.js';
+import {editConstrainedVertices} from '../adapters/dimensionConstraints.js';
 /**
  * ============================================================
  * ユーティリティモジュール統合ローダー
@@ -22,6 +28,7 @@
 import {createSelectionGeometry} from '../adapters/selectionGeometry.js';
 import {createRenderedSelectionGeometry} from '../adapters/renderedSelectionGeometry.js';
 import {createSelectionPreferences} from '../adapters/selectionPreferences.js';
+import {geometrySample,sampleNurbs} from '../model/geometrySample.js';
 import {selectionSample} from '../model/selectionSample.js';
 import {makeSelectionRegion} from '../model/selectionRegion.js';
 import {createEditorHost} from "../adapters/editorHost.js";
@@ -63,11 +70,12 @@ import { TransformLayer, TransformManager } from './transformManager.js';
 
 // グローバルオブジェクトとして公開
 window.VectorUtils = {
+  renderExactPair, ConstraintEditor, MeshEditor, GpuCurveView, readBezierChain, editConstrainedVertices,
   createSelectionGeometry,
   createRenderedSelectionGeometry,
   createSelectionPreferences,
   makeSelectionRegion,
-  selectionSample,
+  selectionSample, geometrySample, sampleNurbs,
   createEditorHost,
   readSplineSource,
   prepareSplineReferenceBudget,

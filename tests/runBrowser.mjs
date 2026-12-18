@@ -55,7 +55,8 @@ try {
   await send("Runtime.enable", {}, sessionId);
   await send("Page.enable", {}, sessionId);
   await send("Page.navigate", {url: process.env.VECTOR_TEST_URL ?? "http://127.0.0.1:8765/tests/editor.html"}, sessionId);
-  const deadline = Date.now() + 90000;
+  // Include Worker startup and software WebGL compilation on headless runners.
+  const deadline = Date.now() + 150000;
   let result;
   do {
     const response = await send("Runtime.evaluate", {expression: `(() => {

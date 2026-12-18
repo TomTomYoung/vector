@@ -64,7 +64,16 @@ class SplineEditor {
       this.assertTarget();
       const d=this.draft,input=this.input();
       if(!d.referenceToleranceText.trim())throw Error('基準曲線からの許容差を入力してください。');
-      const budget={version:1,reference:d.referenceBudget?.reference??input,tolerance:Number(d.referenceToleranceText),
+      let branchIndex=d.referenceBudget?.branchIndex;
+      if(!d.referenceBudget&&d.referenceBranch){
+        const branch=window.VectorUtils.listSimplificationBranches(input)[d.referenceBranch.index-1];
+        if(JSON.stringify(branch)!==JSON.stringify(d.referenceBranch)){
+          delete d.referenceBranch;
+          throw Error('有限の枝が変わりました。比較範囲を選び直してください。');
+        }
+        branchIndex=branch.index;
+      }
+      const budget={...(branchIndex?{version:2,branchIndex}:{version:1}),reference:d.referenceBudget?.reference??input,tolerance:Number(d.referenceToleranceText),
         ...(d.countAppliedChanges?{checkpoints:d.referenceBudget?.checkpoints??[]}: {})};
       const report=this.checkReference(input,budget);
       d.referenceBudget=budget;
@@ -327,6 +336,18 @@ class SplineEditor {
     };
     const group=document.createElement('fieldset'),legend=document.createElement('legend');
     legend.textContent='基準曲線からの許容差';group.append(legend);container.append(group);
+    if(d.method==='nurbsCurve'&&!d.referenceBudget){
+      const scope=document.createElement('select');
+      scope.setAttribute('aria-label','基準曲線の比較範囲');scope.style.maxWidth='100%';
+      scope.append(new Option('曲線全体',''));
+      let branches=[];
+      try{branches=window.VectorUtils.listSimplificationBranches(this.input());}catch{/* incomplete text */}
+      for(const b of branches)scope.append(new Option('枝 '+b.index+'　'+b.ranges.map(r=>r.join('〜')).join('、'),b.index));
+      scope.value=d.referenceBranch?.index??'';
+      scope.onchange=()=>{d.referenceBranch=branches[Number(scope.value)-1];};
+      const reload=button('枝を再取得',()=>{delete d.referenceBranch;this.refresh();},'refresh-reference',group);
+      group.insertBefore(scope,reload);
+    }
     const label=document.createElement('label');label.textContent='許容差（図形のローカル座標）';
     const tolerance=document.createElement('input');tolerance.type='text';tolerance.setAttribute('aria-label','基準曲線からの許容差');tolerance.value=d.referenceToleranceText;
     tolerance.addEventListener('input',()=>{d.referenceToleranceText=tolerance.value;});label.append(tolerance);group.append(label);
@@ -336,8 +357,8 @@ class SplineEditor {
     countLabel.append(count,'適用ごとの変化も累積する');group.append(countLabel);
     button(d.referenceBudget?'許容差を更新':'現在の下書きを基準にする',()=>this.setReference(),'set-reference',group);
     if(d.referenceBudget){
-      const note=document.createElement('p');note.textContent='設定中の許容差 '+d.referenceBudget.tolerance+'。プレビュー・適用時に保存した基準から曲線全体を検査します。';group.append(note);
-      button('基準を解除',()=>{delete d.referenceBudget;this.changed();this.refresh();},'clear-reference',group);
+      const note=document.createElement('p');note.textContent='設定中の許容差 '+d.referenceBudget.tolerance+'。'+(d.referenceBudget.branchIndex?'基準の枝 '+d.referenceBudget.branchIndex+' の区間だけを検査します。ほかの枝は許容差の対象外です。':'プレビュー・適用時に保存した基準から曲線全体を検査します。');group.append(note);
+      button('基準を解除',()=>{delete d.referenceBudget;delete d.referenceBranch;this.changed();this.refresh();},'clear-reference',group);
     }
     field('編集する制御点（1行に x, y）',d.pointsText,v=>d.pointsText=v,{multiline:true});
     field('編集する次数',d.degree,v=>d.degree=v,{type:'number',min:1,max:12,step:1});

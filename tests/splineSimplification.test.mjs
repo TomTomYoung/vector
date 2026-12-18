@@ -103,8 +103,8 @@ test('the adapter isolates solver mutations and SVG records retain independently
   const restored=readSplineSource(JSON.stringify({version:1,model,path}),JSON.stringify({version:1,tool:'bSplineCurve',refinement}),path);assert.deepEqual(restored.refinement,refinement);assert.deepEqual(bSplineCurve(restored.input),model);
   assert.throws(()=>edit('circle',input),/標準/);assert.throws(()=>edit('bSplineCurve',input,-1),/全体許容差/);
 });
-test('the catalog exposes 124 operations and three independently scoped simplification strategies',()=>{
-  const host=createToolset(),input=added({degree:2,points:points(4)},[.25,.75]);assert.equal(toolNames.length,124);assert.match(host.describe('simplifySplineKnots').algorithm,/三角不等式/);
+test('the catalog exposes 128 operations and three independently scoped simplification strategies',()=>{
+  const host=createToolset(),input=added({degree:2,points:points(4)},[.25,.75]);assert.equal(toolNames.length,128);assert.match(host.describe('simplifySplineKnots').algorithm,/三角不等式/);
   assert.deepEqual(host.list('simplifySplineKnots').map(v=>v.id),['default','reverse','least-error']);assert.equal(compare(input,host('simplifySplineKnots',input)).stages[0].t,.25);
   assert.equal(compare(input,host('simplifySplineKnots',input,{implementation:'reverse'})).stages[0].t,.75);assert.equal(host.describe('simplifySplineKnots').id,'default');
 });

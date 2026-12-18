@@ -7,6 +7,9 @@ class ToolPropertiesPanel {
     this.currentTool = null;
     this.presetQueries = new Map();
     this.transformManagers = new WeakMap(); // オブジェクト -> TransformManager
+    this.constraintEditor = new window.VectorUtils.ConstraintEditor(toolManager, () => this.updatePanel());
+    this.meshEditor = new window.VectorUtils.MeshEditor(toolManager);
+    this.gpuView = new window.VectorUtils.GpuCurveView(toolManager);
     this.splineEditor = new SplineEditor(toolManager, () => this.updatePanel());
     this.circleEditor = new CircleEditor(toolManager, () => this.updatePanel());
     this.arcEditor = new ArcEditor(toolManager, () => this.updatePanel());
@@ -72,6 +75,11 @@ class ToolPropertiesPanel {
     const revision=window.DrawingDocument?.revision??0;
     if(this.presetQueryRevision!==revision){this.presetQueries.clear();this.presetQueryRevision=revision;}
     const selected = window.selectedObjects?.length === 1 ? window.selectedObjects[0] : null;
+    const active = this.toolManager.activeToolName === 'select' ? selected : null;
+    this.constraintEditor.select(active?.matches('line, polyline, polygon') &&
+      !active.closest('[data-vector-pointset],[data-vector-chamfer],[data-vector-fillet-line-id],[data-vector-chamfer-line-id],[data-vector-indice]') ? active : null);
+    this.meshEditor.select(active?.matches('polygon,rect,path[data-vector-quality-mesh]') ? active : null);
+    this.gpuView.select(active?.localName==='path' && window.VectorUtils.readBezierChain(active.getAttribute('d')) ? active : null);
     this.splineEditor.select(this.toolManager.activeToolName === 'select' && selected?.hasAttribute('data-vector-spline') ? selected : null);
     this.circleEditor.select(this.toolManager.activeToolName === 'select' && (selected?.tagName === 'circle' || selected?.hasAttribute('data-vector-circle')) ? selected : null);
     this.arcEditor.select(this.toolManager.activeToolName === 'select' && selected?.hasAttribute('data-vector-arc') ? selected : null);
@@ -93,6 +101,20 @@ class ToolPropertiesPanel {
     // 操作中の設定を先に表示し、説明と実装の記録は下部から参照できるようにする。
     const instructions = this.createInstructionsSection();
     const methods = this.createImplementationSection();
+    if(this.toolManager.activeToolName==='select'&&window.selectedObjects?.length===2){
+      const [first,second]=window.selectedObjects;
+      if(first.localName===second.localName&&['line','polygon'].includes(first.localName)){
+        const section=this.createSection('厳密な幾何演算',{emphasize:true});
+        window.VectorUtils.renderExactPair(section,this.toolManager,first,second);this.panel.append(section);
+      }
+    }
+    for(const [editor,title,id] of [[this.constraintEditor,'寸法拘束','constraints'],
+      [this.meshEditor,'品質メッシュ','mesh'],[this.gpuView,'ベジェ曲線のGPU描画','gpu']]){
+      if(!editor.element)continue;
+      const section=this.createSection(title,{emphasize:true});
+      section.dataset.geometryEditor=id;
+      editor.render(section);this.panel.append(section);
+    }
     if (this.chamferEditor.element) {
       const section = this.createSection('面取りの元データを編集', {emphasize: true});
       section.dataset.chamferEditor = '';this.chamferEditor.render(section);this.panel.append(section);

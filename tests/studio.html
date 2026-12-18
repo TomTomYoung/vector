@@ -104,6 +104,28 @@ try {
   assert(!get('#right-panel').offsetWidth,'dismiss properties without changing the drawing');
   await load('../index.html?example=selection');
   assert(frame.contentDocument.querySelector('.start').hidden, 'selection example is never covered');
+  const example = frame.contentDocument.querySelector('.start a[href="?example=geometry"]');
+  await load(example.href);
+  const demo = frame.contentDocument, app = frame.contentWindow;
+  assert(demo.querySelector('.start').hidden && demo.querySelector('#canvas [data-vector-spline]'), 'geometry example opens directly on the drawing');
+  const choose = selector => {
+    app.selectTool.selectObject(demo.querySelector('#canvas ' + selector));
+    app.toolPropertiesPanel.updatePanel();
+  };
+  choose('polyline');
+  demo.querySelector('.open-settings').click();
+  await paint();
+  const properties = demo.querySelector('#tool-properties-panel');
+  assert(properties.clientHeight > 360, 'phone inspector uses available height on its first opening');
+  demo.querySelector('[data-constraint-action=begin]').click();
+  assert(properties.querySelector('[data-constraint-status]').textContent.includes('自由度 1'), 'sample dimensions are editable');
+  demo.querySelector('[data-constraint-action=cancel]').click();
+  choose('polygon');
+  assert(properties.querySelector('[data-geometry-editor=mesh]') && properties.scrollWidth <= properties.clientWidth, 'mesh controls fit the phone inspector');
+  choose('[data-vector-spline]');
+  demo.querySelector('[data-spline-action=begin]').click();
+  assert(properties.querySelector('[aria-label="基準曲線の比較範囲"]').options.length === 3 &&
+    properties.scrollWidth <= properties.clientWidth, 'both NURBS branches fit the phone inspector');
   report.dataset.status = 'passed';
 } catch (error) {
   log.push('FAIL ' + error.stack);

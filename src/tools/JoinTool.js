@@ -12,7 +12,7 @@ class JoinTool extends BaseTool {
   }
 
   joinOutline(element) {
-    if (!['line', 'polyline'].includes(element?.localName)) return null;
+    if (!['line', 'polyline'].includes(element?.localName) || element.getAttribute('data-vector-constraints') != null) return null;
     return window.VectorUtils.linearEditing.editableOutline(element, this.canvas, this.selectTool);
   }
 
