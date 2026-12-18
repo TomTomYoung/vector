@@ -50,9 +50,8 @@
  * @returns {Object} SVG座標 {x, y}
  */
 export function screenToSVG(svgElement, screenX, screenY) {
-  const pt = svgElement.createSVGPoint();
-  pt.x = screenX;
-  pt.y = screenY;
+  // DOMPoint keeps inverse-transformed draft coordinates at double precision.
+  const pt = new DOMPoint(screenX, screenY);
 
   // SVGの変換行列の逆行列を適用
   const ctm = svgElement.getScreenCTM();

@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Vector studio interaction checks</title>
+<pre id="result" data-status="running">Running…</pre>
+<iframe title="Editor" width="1440" height="900"></iframe>
+<script type="module">
+// Serve the repository and run VECTOR_TEST_URL=http://127.0.0.1:8765/tests/studio.html node tests/runBrowser.mjs
+const frame = document.querySelector('iframe');
+const report = document.getElementById('result');
+const log = [];
+function assert(value, description) {
+  if (!value) throw Error(description);
+  log.push('PASS ' + description);
+}
+const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+async function load(url) {
+  const loaded = new Promise(resolve => frame.onload = resolve);
+  frame.src = url;
+  await loaded;
+  await paint();
+}
+try {
+  await load('../index.html');
+  const w = frame.contentWindow;
+  const d = w.document;
+  const get = selector => d.querySelector(selector);
+  const click = selector => get(selector).click();
+  const canvas = get('#canvas');
+  function mouse(type,x,y) {
+    const p = new w.DOMPoint(x,y).matrixTransform(canvas.getScreenCTM());
+    canvas.dispatchEvent(new w.MouseEvent(type,{clientX:p.x,clientY:p.y,bubbles:true,cancelable:true}));
+  }
+  function point(x,y) { mouse('mousedown',x,y); mouse('mouseup',x,y); }
+  const start = get('.start');
+  assert(!start.hidden && !canvas.contains(start), 'start actions are visible outside the artwork');
+  const buttons = d.querySelectorAll('#tool-buttons-scroll button');
+  assert(buttons.length === Object.keys(w.toolManager.tools).length,'all registered controllers are available');
+  for (const button of buttons) {
+    button.click();
+    if (button.getAttribute('aria-pressed') !== 'true' || !button.querySelector('svg') || !get('#tool-hint').textContent) throw Error(button.id);
+  }
+  assert(d.querySelectorAll('#tool-buttons-scroll [aria-pressed=true]').length === 1,'one highlighted tool after all activations');
+  click('#select-tool');
+  click('#grid-btn');
+  await paint();
+  assert(!start.hidden && get('#grid-btn').getAttribute('aria-pressed') === 'true','the grid does not count as artwork');
+  click('#grid-btn');
+  click('[data-start=rectangle]');
+  await paint();
+  assert(start.hidden && w.toolManager.activeToolName === 'rectangle','a quick tool clears the paper');
+  click('.appearance-palette button[value="#2876dc"]');
+  mouse('mousedown',80,90); mouse('mousemove',220,190); mouse('mouseup',220,190);
+  await paint();
+  const rect = get('#canvas rect[data-rectangle-tool]');
+  assert(rect?.getAttribute('stroke') === '#2876dc' && rect.width.baseVal.value === 140,'the palette changes the new rectangle');
+  click('#select-tool');
+  assert(start.hidden && !/ui-icon|最初の図形|guide-dots/.test(w.DrawingDocument.serialize()),'no chrome leaks into saved SVG');
+  click('#undo-btn');
+  await paint();
+  assert(!get('#canvas rect[data-rectangle-tool]') && !start.hidden,'Undo restores the empty state');
+  click('#redo-btn');
+  await paint();
+  assert(get('#canvas rect[data-rectangle-tool]') && start.hidden,'Redo restores artwork');
+  const search = get('#tool-search');
+  search.value = 'ＮＵＲＢＳ';
+  search.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert(get('#tool-buttons-scroll button:not([hidden])').id === 'nurbsCurve-tool','full-width search finds NURBS');
+  search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',cancelable:true,bubbles:true}));
+  assert(!search.value && w.toolManager.activeToolName === 'nurbsCurve','Enter activates and clears the filter');
+  click('#arc-tool'); point(300,200);
+  assert(get('#tool-hint').textContent.includes('通過点'),'arc guide advances after the first point');
+  click('#cancel-draft');
+  assert(w.toolManager.activeTool.points.length === 0,'the stop button clears a pending arc');
+  click('#polygon-tool'); point(400,200); point(530,220); point(470,300);
+  assert(!get('#commit-draft').hidden,'a complete polygon can be committed without a keyboard');
+  click('#commit-draft');
+  await paint();
+  assert(w.DrawingDocument.capture().querySelector('polygon')?.points.length === 3,'the commit button completes a polygon');
+  click('#line-tool');
+  await paint();
+  click('[data-jump=methods]');
+  assert(get('[data-jump=methods]').getAttribute('aria-current') === 'true','jump to methods and records');
+  click('#help');
+  assert(get('[data-jump=instructions]').getAttribute('aria-current') === 'true','jump to detailed instructions');
+  click('[data-jump=settings]');
+  assert(get('#tool-properties-panel').scrollTop === 0 && get('.input-mode select'),'return to line input settings');
+  click('#add-layer');
+  assert(d.querySelectorAll('.layer-row').length === 2,'layer creation remains connected');
+  for (const width of [1366,1200,1024,768,390,320]) {
+    frame.width = width;
+    frame.height = 768;
+    await paint();
+    click('#fit-view');
+    const paper = canvas.getBoundingClientRect(), box = get('.canvas-container').getBoundingClientRect();
+    assert(d.body.scrollWidth <= width && paper.left >= box.left && paper.right <= box.right && paper.height <= box.height,'fit without page overflow at ' + width);
+  }
+  click('.open-tools');
+  assert(get('#left-panel').offsetWidth && !get('#left-panel').inert,'tool drawer opens');
+  click('#circle-tool');
+  assert(!get('#left-panel').offsetWidth && w.toolManager.activeToolName === 'circle','choosing a tool closes the drawer');
+  click('.open-settings');
+  assert(get('#right-panel').offsetWidth && !get('#right-panel').inert,'properties open on mobile');
+  click('.shade');
+  assert(!get('#right-panel').offsetWidth,'dismiss properties without changing the drawing');
+  await load('../index.html?example=selection');
+  assert(frame.contentDocument.querySelector('.start').hidden, 'selection example is never covered');
+  report.dataset.status = 'passed';
+} catch (error) {
+  log.push('FAIL ' + error.stack);
+  report.dataset.status = 'failed';
+}
+report.textContent = log.join('\n');
+</script>
