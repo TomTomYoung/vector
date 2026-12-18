@@ -1,3 +1,4 @@
+import {renderContours} from '../adapters/nodeArtwork.js';
 import {principalAngle} from '../model/nodes/drawing.js';
 import {nodeTypes} from '../model/geometryNodes.js';
 
@@ -103,10 +104,37 @@ export function layerPanel(editor){
   }
 }
 
+// Direction keys live in local drawing coordinates. Editing a control on the
+// projected composite would incorrectly write paper coordinates into the key.
+// Find its original input branch, even inside several nested drawing groups.
+function originalDrawing(editor,pen){
+  const nodes=editor.graph.nodes,byId=new Map(nodes.map(n=>[n.id,n]));
+  for(const n of nodes){
+    const keys=n.type==='viewPair'?['a','b']:n.type==='viewAdd'?['geometry']:[];
+    for(const key of keys){
+      const root=n.inputs[key],art=editor.evaluated?.get(root);
+      if(!art?.length)continue;
+      const walk=new Set([root]);
+      for(const id of walk){
+        if(id===pen.id)return art;
+        const source=byId.get(id);
+        for(const [name,input] of Object.entries(source.inputs))
+          if(nodeTypes[source.type].fields[name].kind==='geometry')walk.add(input);
+      }
+    }
+  }
+}
 export function handles(editor){
   const svg=editor.preview;
   let drag=null;
-  const api={picked:new Map(),loop:null,view:null,enabled:false,reset(){
+  function clearOriginal(){
+    const art=svg.querySelector(':scope > .gn-original');
+    if(art){
+      svg.setAttribute('viewBox',art.dataset.returnBox);
+      art.remove();
+    }
+  }
+  const api={clearOriginal,picked:new Map(),loop:null,view:null,enabled:false,reset(){
     drag=null;api.loop=null;api.view=null;api.enabled=false;api.picked.clear();
   },cancel(){
     if(!drag)return false;
@@ -115,6 +143,7 @@ export function handles(editor){
     else drag.n.values=drag.old;
     drag=null;editor.rebuild(false);return true;
   },draw(){
+    clearOriginal();
     svg.querySelector('.gn-handles')?.remove();
     const n=editor.get(editor.selected),keys=n?pointsFor(n):[];
     const button=editor.action('pins');
@@ -126,6 +155,16 @@ export function handles(editor){
     const isLayer=editor.regions&&n?.type==='pathLayer';
     if(isLayer&&api.loop==null||!isLayer&&(button.hidden||!api.enabled))return;
     if(isLayer&&['x','y','angle','scale'].some(k=>n.inputs[k]))return;
+    if(pen){
+      const drawing=originalDrawing(editor,n);
+      if(drawing){
+        const art=renderContours(drawing);art.classList.add('gn-original');
+        art.dataset.returnBox=svg.getAttribute('viewBox');
+        svg.append(art);
+        const b=art.getBBox(),pad=Math.max(2,b.width*.08,b.height*.08);
+        svg.setAttribute('viewBox',[b.x-pad,b.y-pad,b.width+2*pad,b.height+2*pad].join(' '));
+      }
+    }
     const overlay=document.createElementNS(ns,'g');
     overlay.classList.add('gn-handles');svg.append(overlay);
     const points=[];

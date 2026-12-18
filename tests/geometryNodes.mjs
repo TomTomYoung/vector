@@ -529,6 +529,35 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     assert(g.nodes.find(n=>n.id==='phrase').samples.length===2*(size+1),'key history');
     assert(!output().querySelector('image,animate,script')&&output().querySelector('mask'),'static SVG');
   });
+  await check('A fixed 3D pose can be viewed from behind, scrubbed, saved and reopened with all editable keys',async()=>{
+    await start();click('#nodes-btn');preset('orbitBoxing');
+    const dial=(id,x)=>{
+      const select=q('.gn-dials select');select.value=id;select.dispatchEvent(new w.Event('change'));
+      const input=q('.gn-dials input');input.value=x;
+      for(const name of ['input','change'])input.dispatchEvent(new w.Event(name,{bubbles:true}));
+    };
+    const seek=t=>{const el=q('.gn-trackbar input');el.value=t;el.dispatchEvent(new w.Event('input'));};
+    const shape=()=>[...doc.querySelectorAll('.gn-paper path')].map(p=>p.getAttribute('d')).join('');
+    seek(1.1);dial('azimuth',0);const front=shape();
+    dial('azimuth',180);assert(front!==shape()&&q('.gn-trackbar input').valueAsNumber===1.1,'camera only');
+    dial('azimuth',360);assert(front===shape(),'closed sweep');
+    dial('showRig',1);assert(paths()===15,'skeleton');
+    dial('showRig',0);dial('azimuth',75);dial('turn',20);dial('pixels',2160);seek(2.44);
+    const expected=shape();
+    action('apply');await tick();
+    assert(output()&&!output().querySelector('image,script'),'vector drawing');
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    const g=graph(),get=id=>g.nodes.find(n=>n.id===id);
+    assert(g.timeline.time===2.44&&get('azimuth').values.value===75&&get('pixels').values.value===2160,'camera saved');
+    assert(get('features').inputs.keys==='faces5'&&get('head').inputs.yaw==='turn','keys and local direction');
+    w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    assert(shape()===expected,'same paths after reopening');
+    click('[data-id=portraits] .gn-open');click('[data-id=drawing38] .gn-open');
+    click('[data-id=d38p0] .gn-handle');action('pins');
+    assert(q('.gn-original path')&&q('.gn-handles circle'),'edit original in its local space');
+    action('pins');assert(!q('.gn-original'),'back to the projected assembly');
+    action('cancel');
+  });
   await check('Boxing shares joint artwork, updates matrices and reopens at the selected punch',async()=>{
     await start();click('#nodes-btn');preset('boxing');
     const seek=t=>{

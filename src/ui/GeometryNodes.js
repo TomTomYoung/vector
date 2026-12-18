@@ -138,6 +138,10 @@ const layout=`
           <button data-filter="palette" data-kind="palette">パレット</button>
           <button data-filter="colors" data-kind="colors">色列</button>
           <button data-filter="mask" data-kind="mask">マスク</button>
+          <button data-filter="frame3" data-kind="frame3">3D座標系</button>
+          <button data-filter="camera3" data-kind="camera3">カメラ</button>
+          <button data-filter="view3" data-kind="view3">投影</button>
+          <button data-filter="views" data-kind="views">方向別原画</button>
           <button data-filter="surface" data-kind="surface">立体</button>
           <button data-filter="light" data-kind="light">光源</button>
           <button data-filter="portrait" data-kind="portrait">人物</button>
@@ -146,7 +150,7 @@ const layout=`
         <div class="gn-list"></div>
       </div>
       <footer class="gn-footer">
-        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="color">色</span><span data-kind="palette">パレット</span><span data-kind="colors">色列</span><span data-kind="mask">マスク</span><span data-kind="surface">立体</span><span data-kind="light">光源</span><span data-kind="portrait">人物</span>
+        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="color">色</span><span data-kind="palette">パレット</span><span data-kind="colors">色列</span><span data-kind="mask">マスク</span><span data-kind="frame3">3D座標系</span><span data-kind="camera3">カメラ</span><span data-kind="view3">投影</span><span data-kind="views">方向別原画</span><span data-kind="surface">立体</span><span data-kind="light">光源</span><span data-kind="portrait">人物</span>
         <span class="gn-guide" role="status"></span>
       </footer>
     </section>
@@ -200,6 +204,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
+      ['3D素体と視点',['orbitBoxing','orbitArm']],
       ['時間と動き',['boxing','portrait2v3','timeDemo']],
       ['光と線・着色の逆算',['relitPortrait','relitInk','orbitalInk','inkExposure','paintStudy']],
       ['筆圧と立体照明',['litPortrait','litStudio','litCells','inkSamples']],
@@ -243,12 +248,12 @@ class GeometryNodes {
     this.selected=initialSelection(this.graph);
     this.action('apply').textContent=this.target?'変更を適用':'図面に適用';
     this.pending=null;this.drag=null;this.zoom=1;this.tx=0;this.ty=0;
-    this.action('paper').setAttribute('aria-pressed','false');
+    this.action('paper').setAttribute('aria-pressed',String(this.graph.nodes.some(n=>n.type==='orbitCamera')));
     this.studio=this.graph.nodes.some(n=>n.type==='portrait');
     this.find('.gn-portrait').replaceChildren();
     this.regions=this.graph.nodes.some(n=>n.type==='pathLayer')&&!this.studio;this.handles.reset();
     this.grouping.reset();this.root.showModal();this.rebuild();this.fit();
-    if(!graph&&['boxing','portrait2v3'].includes(start)&&new URLSearchParams(location.search).get('stage')==='1')this.playback.stage(true);
+    if(!graph&&['boxing','orbitBoxing','orbitArm','portrait2v3'].includes(start)&&new URLSearchParams(location.search).get('stage')==='1')this.playback.stage(true);
     if(!graph)this.playback.autoplay();
     if(warning)this.notice('選択図形を読み込めません。'+warning);
     if(!this.studio&&!this.regions)this.board.focus({preventScroll:true});
@@ -412,13 +417,16 @@ class GeometryNodes {
     const status=this.find('.gn-result'),selected=this.get(this.selected);
     status.hidden=true;status.title='';
     const kind=selected&&nodeTypes[selected.type].output;
-    if(kind!=='number'&&kind!=='series'&&!['mask','surface','light'].includes(kind)&&!chromatic(kind))return;
+    if(kind!=='number'&&kind!=='series'&&!['mask','surface','light','frame3','camera3','view3','views'].includes(kind)&&!chromatic(kind))return;
     status.dataset.kind=kind;
     const label=nodeTypes[selected.type].label;
     try{
       if(!results&&this.find('.gn-card :invalid'))return;
       const v=results?.get(selected.id)??evaluateNode(this.graph,selected.id,{time:this.playback.time});
-      if(kind==='surface')status.textContent=label+'　中心 ('+[v[0].x,v[0].y,v[0].z].map(a=>+a.toFixed(2)).join(', ')+')';
+      if(kind==='frame3'||kind==='camera3')status.textContent=label+'　('+ (v[0].origin??v[0].eye).map(n=>+n.toFixed(2)).join(', ')+')';
+      else if(kind==='view3')status.textContent=label+'　方位 '+v[0].yaw.toFixed(1)+'°　仰角 '+v[0].pitch.toFixed(1)+'°　奥行き '+v[0].depth.toFixed(1);
+      else if(kind==='views')status.textContent=label+'　'+v.map(k=>k.angle+'°').join('、');
+      else if(kind==='surface')status.textContent=label+'　中心 ('+[v[0].x,v[0].y,v[0].z].map(a=>+a.toFixed(2)).join(', ')+')';
       else if(kind==='light')status.textContent=label+'　'+(v[0].kind==='sun'?'方向':'位置')+' ('+[v[0].x,v[0].y,v[0].z].map(a=>+a.toFixed(2)).join(', ')+')';
       else if(kind==='mask')status.textContent=label+'　素材 '+v[0].geometry.length+' 図形・加工 '+(v.length-1)+' 回';
       else if(chromatic(kind)){
@@ -429,7 +437,7 @@ class GeometryNodes {
     status.hidden=false;
   }
   refresh(){
-    this.playback.invalidate();this.playback.outputs=[];
+    this.handles.clearOriginal();this.playback.invalidate();this.playback.syncSlider();this.playback.outputs=[];
     const error=this.find('.gn-error'),stats=this.find('.gn-stats');
     this.action('apply').disabled=true;
     for(const card of this.cards.values())card.classList.remove('gn-invalid');
@@ -759,6 +767,7 @@ class GeometryNodes {
   load(graph){
     this.grouping.reset();this.graph=graph;this.selected=initialSelection(graph);
     this.playback.reset();
+    this.action('paper').setAttribute('aria-pressed',String(graph.nodes.some(n=>n.type==='orbitCamera')));
     this.studio=graph.nodes.some(n=>n.type==='portrait');
     this.find('.gn-portrait').replaceChildren();
     this.regions=this.graph.nodes.some(n=>n.type==='pathLayer')&&!this.studio;this.handles.reset();

@@ -1,3 +1,4 @@
+import {viewStudy} from './viewStudy.js';
 import {boxingStudy} from './boxingStudy.js';
 import {liveStudy} from './liveStudy.js';
 import {alchanStudy} from './alchanStudy.js';
@@ -8,12 +9,13 @@ import {fieldExample,fieldExamples} from './fieldExamples.js';
 import {inkExample,inkExamples} from './inkExamples.js';
 // Sample drawings are recipes, not node types. This module only assembles
 // editable input values and wires; none of it is used to evaluate a saved graph.
-export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',boxing:'アルちゃんのシャドーボクシング',timeDemo:'時間で動く振り子',portrait2v3:'人物作例2 v3・動くアルちゃん',portrait2v2:'人物作例2 v2・アルちゃん',portrait2:'人物作例2 v1・夕風',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
+export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',orbitBoxing:'アルちゃんの360°作画',orbitArm:'3Dの機械アーム',boxing:'アルちゃんのシャドーボクシング',timeDemo:'時間で動く振り子',portrait2v3:'人物作例2 v3・動くアルちゃん',portrait2v2:'人物作例2 v2・アルちゃん',portrait2:'人物作例2 v1・夕風',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
 export function drawingExample(name,add,cx,cy,width,height){
   if(Object.hasOwn(relightExamples,name))return relightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(lightExamples,name))return lightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(fieldExamples,name))return fieldExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(inkExamples,name))return inkExample(name,add,cx,cy,width,height,drawingExample);
+  if(name==='orbitBoxing'||name==='orbitArm')return viewStudy(add,cx,cy,width,height,name==='orbitArm');
   if(name==='boxing')return boxingStudy(add,cx,cy,width,height);
   if(name==='timeDemo'){
     const r=Math.min(width,height),pivot=cy-r*.34;

@@ -13,6 +13,7 @@ function fixture(type,values={},sources={}){
   for(const [key,f] of Object.entries(spec.fields)){
     if(f.kind==='geometry')inputs[key]=['筆圧と線色','線の解析','線束と濃淡','標本と筆圧','線上の照明','光で描く線'].includes(spec.category)?'line':key==='b'?'b':'a';
     if(f.kind==='light'||f.kind==='surface')inputs[key]=f.kind;
+    if(['frame3','camera3','view3','views'].includes(f.kind))inputs[key]=f.kind;
     if(f.kind==='mask')inputs[key]='mask';
     if(f.kind==='palette')inputs[key]='palette';
     if(f.kind==='colors')inputs[key]='colors';
@@ -25,6 +26,10 @@ function fixture(type,values={},sources={}){
   const n=N(type,'target',0,0,values,{...inputs,...sources});
   if(type==='snapshot')n.shapes=[{points:[{x:0,y:0},{x:1,y:1}],closed:false,stroke:'#121212',width:2,fill:'none',opacity:1}];
   const nodes=[a,b,ps,n,valuesNode];
+  if(Object.values(inputs).some(k=>['frame3','camera3','view3','views'].includes(k))){
+    nodes.push(N('frame3D','frame3',0,0),N('orbitCamera','camera3',0,0,{},{target:'frame3'}),
+      N('project3D','view3',0,0,{},{frame:'frame3',camera:'camera3'}),N('viewPair','views',0,0,{},{a:'a',b:'b'}));
+  }
   if(inputs.light)nodes.push(N('sunLight','light',0,0));
   if(inputs.surface)nodes.push(N('sphereSurface','surface',0,0));
   if(type==='heightSurface'||type==='fieldFill'||type==='fieldIsolines')nodes[2]=N('grid','ps',0,0,{cols:4,rows:3});
@@ -59,7 +64,7 @@ test('Every example reopens with the same contours at a nonzero page origin',()=
     relitPortrait:313,relitInk:1,orbitalInk:11,inkExposure:1,paintStudy:4,
     litPortrait:296,litStudio:129,litCells:10,inkSamples:1,
     crossWeave:10,curveLight:149,flowRibbon:104,tideMap:61,lineEclipse:80,
-    inkThreads:9,inkVeil:65,inkShine:109,inkWave:1,inkEye:16,blueInk:263,portrait2:352,portrait2v2:545,portrait2v3:549,timeDemo:2,boxing:359,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};
+    inkThreads:9,inkVeil:65,inkShine:109,inkWave:1,inkEye:16,blueInk:263,portrait2:352,portrait2v2:545,portrait2v3:549,timeDemo:2,orbitBoxing:109,orbitArm:7,boxing:359,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};
   for(const name of ['flower','mesh','stars',...Object.keys(extraExamples)]){
     const g=exampleGraph(name,{x:-220,y:100,width:800,height:600});
     const {shapes}=evaluateGraph(g);
@@ -155,7 +160,7 @@ test('Library search handles kana, multiple terms, typed ports, aliases and sele
   assert.deepEqual(ids({query:'ＳＵＮＦＬＯＷＥＲ 黄金角'}),['sunflower']);
   assert.ok(ids({query:'ブーリアン 差'}).includes('boolean'));
   for(const category of categories)assert.ok(ids({category,snapshot:true}).length);
-  for(const kind of ['number','geometry','points','series','portrait','color','colors','palette','mask','surface','light']){
+  for(const kind of ['number','geometry','points','series','portrait','color','colors','palette','mask','surface','light','frame3','camera3','view3','views']){
     assert.deepEqual(ids({socket:{key:'input',kind}}),ids({kind}));
     const targets=ids({socket:{kind}});
     assert.ok(targets.length);
