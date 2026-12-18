@@ -32,6 +32,22 @@ class BezierToolBase extends BaseTool {
     this.updatePreview();
   }
 
+  getToolProperties() {
+    if(!['quadraticBezier','cubicBezier'].includes(this.method))return [];
+    return [{type:'checkbox',label:'作図中のGPU描画',checkLabel:'WebGL 2 で下書きを描画',value:!!this.useGpu,
+      onChange:checked=>{
+        this.useGpu=checked;
+        if(!checked)this.gpuView?.stop();
+        else this.previewOnGpu();
+      }}];
+  }
+
+  previewOnGpu(){
+    if(!this.useGpu||!this.previewElement)return;
+    this.gpuView??=new window.VectorUtils.GpuCurveView(this.toolManager,this);
+    this.gpuView.preview(this.previewElement);
+  }
+
   getTitle() {
     return this.title;
   }
@@ -146,6 +162,7 @@ class BezierToolBase extends BaseTool {
       ? [...this.points, pointerPoint]
       : [...this.points];
 
+    if (targetPoints.length < this.getRequiredPoints()) this.gpuView?.stop();
     if (targetPoints.length < 2) {
       return;
     }
@@ -161,6 +178,7 @@ class BezierToolBase extends BaseTool {
       opacity: this.currentStyle.opacity,
     });
     this.canvas.appendChild(this.previewElement);
+    this.previewOnGpu();
   }
 
   commitCurve() {
@@ -188,6 +206,7 @@ class BezierToolBase extends BaseTool {
   }
 
   resetDrawing() {
+    this.gpuView?.stop();
     this.points = [];
     this.implementationError = '';
     this.draftHandles?.remove();this.draftHandles=null;

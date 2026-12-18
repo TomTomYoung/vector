@@ -542,6 +542,7 @@ class PolylineTool extends BaseTool {
     if (!polyline) {
       return;
     }
+    if (window.VectorUtils.editConstrainedVertices(polyline,points)) return;
     const pointsStr = points.map((p) => `${p.x},${p.y}`).join(" ");
     polyline.setAttribute("points", pointsStr);
   }

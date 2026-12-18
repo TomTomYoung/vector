@@ -967,7 +967,7 @@ class LineTool extends BaseTool {
   }
 
   applyAffineToGeometry(line) {
-    if (!line || !window.DOMPoint) {
+    if (!line || !window.DOMPoint || line.hasAttribute('data-vector-constraints')) {
       return;
     }
 
@@ -1167,6 +1167,7 @@ class LineTool extends BaseTool {
           y2: this.toNumber(line.getAttribute("y2")),
         }),
         applyValues: (line, values) => {
+          if (window.VectorUtils.editConstrainedVertices(line,[{x:values.x1,y:values.y1},{x:values.x2,y:values.y2}])) return;
           line.setAttribute("x1", values.x1);
           line.setAttribute("y1", values.y1);
           line.setAttribute("x2", values.x2);
@@ -1204,6 +1205,7 @@ class LineTool extends BaseTool {
           const angleRad = (values.angle * Math.PI) / 180;
           const x2 = startX + length * Math.cos(angleRad);
           const y2 = startY + length * Math.sin(angleRad);
+          if (window.VectorUtils.editConstrainedVertices(line,[{x:startX,y:startY},{x:x2,y:y2}])) return;
           line.setAttribute("x1", startX);
           line.setAttribute("y1", startY);
           line.setAttribute("x2", x2);

@@ -48,7 +48,7 @@ function execute(){
       if(worker!==current)return;
       if(data.error)finish('入力を確認してください。 '+data.error);
       else finish({complete:'完了',invalid:'入力条件を満たしません。',
-        incomplete:'未確定の区間が残っています。許容差または計算上限を確認してください。',
+        incomplete:session.activeTool==='qualityMesh'?'角度または面積が未達です。reason と unmet を確認してください。':'未確定の区間が残っています。許容差または計算上限を確認してください。',
         unconverged:'拘束を満たす解に収束しませんでした。残差を確認してください。',
       }[data.outcome]??'完了',data.json);
     };
@@ -84,4 +84,7 @@ el('session-file').onchange=async()=>{
   finally{if(token===importToken)el('session-file').value='';}
 };
 el('session-save').disabled=el('session-load').disabled=!session.enabled;
-session.load();showCurrent();
+session.load();
+const requested=new URLSearchParams(location.search).get('tool');
+if(requested&&Object.hasOwn(geometryExamples,requested))session.selectTool(requested);
+showCurrent();

@@ -523,6 +523,7 @@ class PolygonTool extends BaseTool {
     if (!polygon) {
       return;
     }
+    if (window.VectorUtils.editConstrainedVertices(polygon,points)) return;
     const pointsStr = points.map((p) => `${p.x},${p.y}`).join(" ");
     if(polygon.hasAttribute('data-vector-pointset')){
       polygon.removeAttribute('data-vector-pointset');

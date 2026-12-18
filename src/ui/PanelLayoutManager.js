@@ -11,12 +11,18 @@ class PanelLayoutManager {
       return;
     }
 
-    // 遅延して初期サイズを適用（レイアウトが確定してから）
-    window.requestAnimationFrame(() => {
-      this.groups.forEach((group) => this.applyInitialSizes(group));
+    // A mobile drawer starts at zero height. Wait for its first visible
+    // layout, then keep the user's divider position when reopening it.
+    const initialLayout = new ResizeObserver(entries => {
+      for (const {target} of entries) {
+        if (target.clientHeight <= 0) continue;
+        this.applyInitialSizes(target);
+        initialLayout.unobserve(target);
+      }
     });
 
     this.groups.forEach((group) => {
+      if (this.getSections(group).length) initialLayout.observe(group);
       this.attachResizerHandlers(group);
     });
 

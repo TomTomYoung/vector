@@ -1,3 +1,6 @@
+import {qualityMesh} from './qualityMesh.js';
+import {compareSplineBranch} from './splineReferenceBudget.js';
+import {exactSegmentContact,exactConvexIntersection} from './exactConstruction.js';
 import {line, rectangle, circle, arc, polygon, path, spline, quadraticBezier, cubicBezier,
   nthBezier, polyline, vertices, text, dimension, select} from "./drawing.js";
 import {trim, extend, split, join} from "./linear.js";
@@ -33,6 +36,7 @@ const defaults = {select, line, rectangle, circle, arc, polygon, path, spline, q
   reflectPoint, polylineLength, signedArea,
   ...affine, ...intersections, ...conics, ...polygons, ...chains, ...curveAnalysis,
   ...regions, ...splines, ...pointSets, ...projective, ...mesh,
+  qualityMesh, compareSplineBranch, exactSegmentContact, exactConvexIntersection,
   regionBoundary, constrainedDelaunay, bezierIntersections, solveConstraints, bSplineCurve, nurbsCurve, removeSplineKnot, elevateSplineDegree, reduceSplineDegree, reduceSplineToDegree, simplifySplineKnots};
 
 export const toolNames = Object.freeze(Object.keys(defaults));

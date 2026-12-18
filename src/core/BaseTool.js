@@ -41,6 +41,7 @@ class BaseTool {
   }
 
   editCorner(name, lines, params) {
+    if(lines.some(line=>line.hasAttribute('data-vector-constraints')))throw Error('角を加工する前に寸法拘束を解除してください。');
     const {outline} = window.VectorUtils.linearEditing;
     const shapes = lines.map(line => outline(line, this.canvas));
     if (shapes.length !== 2 || shapes.some(shape => !shape)) return;

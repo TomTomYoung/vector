@@ -659,6 +659,8 @@ class SelectTool extends BaseTool {
   addControlPoints() {
     if (!this.selectedObject) return;
     this.removeControlPoints();
+    const dimensionEditor=window.toolPropertiesPanel?.constraintEditor;
+    if(dimensionEditor?.draft && dimensionEditor.element===this.selectedObject)return;
     const splineEditor=window.toolPropertiesPanel?.splineEditor;
     if(splineEditor?.draft && splineEditor.element===this.selectedObject)return;
     const circleEditor=window.toolPropertiesPanel?.circleEditor;

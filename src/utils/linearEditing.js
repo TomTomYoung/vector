@@ -92,7 +92,7 @@ export function writePoints(el, points, inverse) {
 
 // The editor's picking thresholds are in canvas units.
 export function edit(name, el, canvas, edges, point, execute, save) {
-  if (edges.includes(el)) return;
+  if (edges.includes(el) || el.hasAttribute?.('data-vector-constraints') || el.hasAttribute?.('data-vector-quality-mesh')) return;
   const shape = outline(el, canvas);
   if (!shape) return;
   const boundaries = edges.map(edge => outline(edge, canvas)?.points ?? []);
