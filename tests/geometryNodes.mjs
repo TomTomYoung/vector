@@ -447,6 +447,21 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     action('apply');await tick();
     assert(!output().querySelector('image,.gn-handles')&&output().querySelectorAll(':scope > path').length===263,'clean export');
   });
+  await check('Evening portrait controls, nested groups and paths survive SVG reopening',async()=>{
+    await start();click('#nodes-btn');preset('portrait2');
+    assert(q('[data-id=hairGroup] .gn-open')&&q('[data-id=faceGroup] .gn-open'),'portrait groups');
+    edit('look-value',-6);edit('amber-ink','#24aea7');
+    action('undo');assert(q('#gn-val-amber-ink').value==='#dd601a','undo color');
+    action('redo');assert(q('#gn-val-amber-ink').value==='#24aea7','redo color');
+    click('[data-id=faceGroup] .gn-open');click('[data-id=eyesGroup] .gn-open');
+    click('[data-id=irisGroup] .gn-open');assert(!q('[data-id=pupils]').hidden,'deep edit');
+    action('apply');await tick();
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    const n=id=>graph().nodes.find(n=>n.id===id);
+    assert(!output().querySelector('image')&&output().querySelector('path'),'vector art');
+    assert(n('look').values.value===-6&&n('amber').values.ink==='#24aea7','controls saved');
+    assert(n('irises').inputs.middle==='amber'&&n('gaze').inputs.dx==='look','wires saved');
+  });
   await check('One light drives both ink and surface, while pressure stays independently editable',async()=>{
     await start();click('#nodes-btn');preset('relitPortrait');
     const paths=()=>[...doc.querySelectorAll('.gn-paper path')].map(p=>p.getAttribute('d')).join('');

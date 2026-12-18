@@ -1,15 +1,17 @@
+import {portraitStudy} from './portraitStudy.js';
 import {relightExample,relightExamples} from './relightExamples.js';
 import {lightExample,lightExamples} from './lightExamples.js';
 import {fieldExample,fieldExamples} from './fieldExamples.js';
 import {inkExample,inkExamples} from './inkExamples.js';
 // Sample drawings are recipes, not node types. This module only assembles
 // editable input values and wires; none of it is used to evaluate a saved graph.
-export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
+export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',portrait2:'人物作例2・夕風',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
 export function drawingExample(name,add,cx,cy,width,height){
   if(Object.hasOwn(relightExamples,name))return relightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(lightExamples,name))return lightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(fieldExamples,name))return fieldExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(inkExamples,name))return inkExample(name,add,cx,cy,width,height,drawingExample);
+  if(name==='portrait2')return portraitStudy(add,cx,cy,width,height);
   if(name==='inkWave')return inkWave(add,cx,cy,width,height);
   const study=name==='inkEye',close=study||name==='irisStudy',strip=name==='silkStudy';
   const s=.9*Math.min(width/(close?150:strip?290:560),height/(close?125:strip?460:800));
