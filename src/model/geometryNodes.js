@@ -20,6 +20,8 @@ import {distributions} from './nodes/distributions.js';
 import {formulas} from './nodes/formulas.js';
 import {fractals} from './nodes/fractals.js';
 import {constructionNodes} from './nodes/construction.js';
+import {illustration,portraits,portraitExample} from './nodes/portrait/index.js';
+import {validShade} from './nodes/portrait/brush.js';
 import {parameters} from './nodes/parameters.js';
 
 export const nodeTypes={
@@ -74,7 +76,7 @@ export const nodeTypes={
   }),
   length:numeric('点の数',{points},p=>p.points.length),
   ...generators,...pointNodes,...modifiers,...regions,...parameters,...constructionNodes,...fractals,...formulas,...seriesNodes,...fields,
-  ...distributions,...effects,
+  ...distributions,...effects,...illustration,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 
@@ -102,7 +104,8 @@ function checkShapes(shapes){
     total+=s.points.length;
     const paint=v=>v==='none'||validField({kind:'color'},v);
     assert(total<=graphLimits.vertices&&s.points.every(validPoint),'座標範囲または頂点数の上限を超えました。');
-    assert(paint(s.stroke)&&paint(s.fill)&&Number.isFinite(s.width)&&s.width>=0&&s.width<=1000&&Number.isFinite(s.opacity)&&s.opacity>=0&&s.opacity<=1,'線・塗りの設定が不正です。');
+    assert(paint(s.stroke)&&(paint(s.fill)||validShade(s.fill))&&
+      (s.strokeOpacity===undefined||Number.isFinite(s.strokeOpacity)&&s.strokeOpacity>=0&&s.strokeOpacity<=1)&&Number.isFinite(s.width)&&s.width>=0&&s.width<=1000&&Number.isFinite(s.opacity)&&s.opacity>=0&&s.opacity<=1,'線・塗りの設定が不正です。');
   }
   return total;
 }
@@ -171,7 +174,9 @@ function evaluateFrom(graph,id){
       }
       const result=run(args,n);
       if(output==='number')assert(Number.isFinite(result),'計算結果が大きすぎます。');
-      else if(output==='series'){
+      else if(output==='portrait'){
+        assert(result.length>=1&&result.length<=3&&result.every(p=>validPoint(p)&&p.scale>0),'人物の設定を確認してください。');
+      }else if(output==='series'){
         assert(Array.isArray(result)&&result.length>0&&result.length<=graphLimits.vertices,'数列の個数は1〜32768個です。');
         assert(result.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e12),'数列に実数の範囲外または絶対値が1兆を超える値があります。');
         work+=result.length;
@@ -206,7 +211,8 @@ export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},
   const r=Math.max(1,Math.min(5000,paper.width,paper.height)/3);
   const nodes=[];
   const add=(...args)=>nodes.push(createNode(...args));
-  if(name==='flower'){
+  if(Object.hasOwn(portraits,name))portraitExample(name,add,x,y,paper.width,paper.height);
+  else if(name==='flower'){
     add('ellipse','petal',0,0,{x,y,rx:r*.48,ry:r*.135});
     add('circlePoints','ring',0,242,{x,y,radius:r*.54,count:18});
     add('instance','copies',275,124,{angle:18},{geometry:'petal',points:'ring'});

@@ -6,6 +6,8 @@ function normalize(s){
   return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 }
 const aliases={
+  portrait:'人物 キャラ 顔 正面 横顔 三面図 3方向',face:'顔 表情 口 鼻 顎',eyes:'眼 瞳 虹彩 アニメ',hairLock:'前髪 ヘア 毛流れ',
+  bangs:'ヘア 毛束 ハイライト',costume:'衣装 服',glow:'光彩 グロー',shadedFill:'色 陰影 放射 線形 グラデーション',
   nurbs:'ナーブス 有理Bスプライン 重み',bSpline:'Bスプライン',controlBezier:'ベジエ 制御点',catmullRom:'スプライン カトマルロム',
   distanceField:'距離 フィールド',proximity:'近接 フィールド',noiseField:'乱数 フィールド ノイズ',waveSeries:'波 サイン 正弦 関数',
   scaleBy:'大きさ サイズ 倍率',translateBy:'位置 ずらす',colorBy:'色 グラデーション',opacityBy:'透明度 不透明度',
