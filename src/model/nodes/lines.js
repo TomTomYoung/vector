@@ -46,12 +46,18 @@ export function stations(s,profiles){
   for(const n of profiles)for(let i=1;i<n-1;i++)keys.add(i/(n-1));
   let j=1;
   const sorted=[...keys].sort((a,b)=>a-b);
+  const loop=points.length>3&&distance(points.at(-1),points[0])<1e-8;
   return sorted.filter((v,i)=>!i||v===1||v-sorted[i-1]>1e-12).map(t=>{
     while(j<knots.length-1&&knots[j]<t)j++;
     const a=points[j-1],b=points[j],q=mix(a,b,(t-knots[j-1])/(knots[j]-knots[j-1]));
     const angle=Math.atan2(b.y-a.y,b.x-a.x);
     let turn=0;
-    if(t===knots[j]&&j+1<points.length){
+    if(loop&&(t===0||t===1)){
+      // Both copies of the seam on a traced loop must use the same miter.
+      const u=points.at(-2),v=points[0],w=points[1];
+      const diff=Math.atan2(w.y-v.y,w.x-v.x)-Math.atan2(v.y-u.y,v.x-u.x);
+      turn=Math.atan2(Math.sin(diff),Math.cos(diff))*(t===0?-.5:.5);
+    }else if(t===knots[j]&&j+1<points.length){
       const c=points[j+1],diff=Math.atan2(c.y-b.y,c.x-b.x)-angle;
       turn=Math.atan2(Math.sin(diff),Math.cos(diff))/2;
     }

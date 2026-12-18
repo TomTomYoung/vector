@@ -1,3 +1,4 @@
+import {sampleButton} from './sampleEditor.js';
 import {GroupEditor,groupLayout} from './nodeGroupView.js';
 import {moveItems} from '../model/nodeGroups.js';
 import {handles,layerPanel,curveRow} from './nodeHandles.js';
@@ -135,13 +136,15 @@ const layout=`
           <button data-filter="palette" data-kind="palette">パレット</button>
           <button data-filter="colors" data-kind="colors">色列</button>
           <button data-filter="mask" data-kind="mask">マスク</button>
+          <button data-filter="surface" data-kind="surface">立体</button>
+          <button data-filter="light" data-kind="light">光源</button>
           <button data-filter="portrait" data-kind="portrait">人物</button>
           <span class="gn-match" role="status"></span>
         </div>
         <div class="gn-list"></div>
       </div>
       <footer class="gn-footer">
-        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="color">色</span><span data-kind="palette">パレット</span><span data-kind="colors">色列</span><span data-kind="mask">マスク</span><span data-kind="portrait">人物</span>
+        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="color">色</span><span data-kind="palette">パレット</span><span data-kind="colors">色列</span><span data-kind="mask">マスク</span><span data-kind="surface">立体</span><span data-kind="light">光源</span><span data-kind="portrait">人物</span>
         <span class="gn-guide" role="status"></span>
       </footer>
     </section>
@@ -193,6 +196,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
+      ['筆圧と立体照明',['litPortrait','litStudio','litCells','inkSamples']],
       ['交差と距離場',['crossWeave','curveLight','flowRibbon','tideMap','lineEclipse']],
       ['線束とレイヤー',['inkThreads','inkVeil','inkShine']],
       ['筆圧と配色',['inkWave','inkEye']],
@@ -379,6 +383,7 @@ class GeometryNodes {
       else title.append(icon('sheet'));
       card.append(title);
       for(const [key,f] of Object.entries(info.fields))this.field(n,key,f,card);
+      if(n.type==='numberList'||n.type==='colorList')sampleButton(this,n,card);
       if(n.type==='penPaths')curveRow(this,n,card);
       if(n.type==='snapshot')card.append(node('div','gn-field',n.shapes.length+' 図形のコピー'));
       this.stage.append(card);this.cards.set(n.id,card);
@@ -395,13 +400,15 @@ class GeometryNodes {
     const status=this.find('.gn-result'),selected=this.get(this.selected);
     status.hidden=true;status.title='';
     const kind=selected&&nodeTypes[selected.type].output;
-    if(kind!=='number'&&kind!=='series'&&kind!=='mask'&&!chromatic(kind))return;
+    if(kind!=='number'&&kind!=='series'&&!['mask','surface','light'].includes(kind)&&!chromatic(kind))return;
     status.dataset.kind=kind;
     const label=nodeTypes[selected.type].label;
     try{
       if(this.find('.gn-card :invalid'))return;
       const v=results?.get(selected.id)??evaluateNode(this.graph,selected.id);
-      if(kind==='mask')status.textContent=label+'　素材 '+v[0].geometry.length+' 図形・加工 '+(v.length-1)+' 回';
+      if(kind==='surface')status.textContent=label+'　中心 ('+[v[0].x,v[0].y,v[0].z].map(a=>+a.toFixed(2)).join(', ')+')';
+      else if(kind==='light')status.textContent=label+'　'+(v[0].kind==='sun'?'方向':'位置')+' ('+[v[0].x,v[0].y,v[0].z].map(a=>+a.toFixed(2)).join(', ')+')';
+      else if(kind==='mask')status.textContent=label+'　素材 '+v[0].geometry.length+' 図形・加工 '+(v.length-1)+' 回';
       else if(chromatic(kind)){
         status.textContent=label+'　';colorPreview(status,kind,v);
       }else if(kind==='series')previewSeries(status,label,v);

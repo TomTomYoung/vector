@@ -17,7 +17,7 @@ const spread={from:number('開始距離',0),to:number('終了距離',60)};
 const options={palette,resolution:countGrid,levels};
 const mode=choices('方向',{distance:'両側とも正',side:'進行方向の左が正'},'distance');
 
-function grid({geometry,resolution,pad=0}){
+export function grid({geometry,resolution,pad=0}){
   let x=Infinity,y=Infinity,u=-Infinity,v=-Infinity;
   for(const s of geometry)for(const p of s.points){
     x=Math.min(x,p.x);y=Math.min(y,p.y);u=Math.max(u,p.x);v=Math.max(v,p.y);
@@ -96,6 +96,9 @@ function shade(p,kind){
   assert(p.geometry.every(s=>s.closed),'塗る図形には閉じた輪郭を接続してください。');
   const ps=grid(p);
   const values=kind==='ratio'?ratio(ps,p.a,p.b):project(ps,p.guide??p.geometry,kind);
+  return maskedField(p,ps,values);
+}
+export function maskedField(p,ps,values){
   const colors=fill({...p,points:ps,series:values});
   // Use a single coordinate system across all targets, including disjoint
   // shapes. Preserve curved clip boundaries and even-odd holes.

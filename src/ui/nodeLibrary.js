@@ -6,6 +6,12 @@ function normalize(s){
   return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 }
 const aliases={
+  numberList:'標本 筆圧 サンプル 配列',colorList:'色列 サンプル',sideTintStroke:'左右幅 筆圧 かすれ 中心線',
+  sphereSurface:'球体 立体 3D',ellipsoidSurface:'楕円球 3D',fitSurface:'自動 外接 近似 立体',heightSurface:'曲面 高さマップ',
+  sunLight:'平行光 太陽 方位 仰角',pointLight:'ライト 減衰',diffuseLight:'拡散 陰影 ランバート',
+  specularLight:'ハイライト 反射',rimLight:'リムライト',shadeSurface:'光源 ライティング セル塗り 陰影',
+  cellTone:'トゥーン セル塗り',castShadow:'落ち影 投影 影',surfaceOutline:'シルエット 投影',
+
   crossingCount:'交差 回数',lineCrossings:'交差 交点 座標',crossPositions:'交差 比率',cutCrossings:'編み込み 交互 切断 ギャップ',
   occludeLine:'遮蔽 前後 重なり 隠線 消去 切り抜き',lineClearance:'最短 距離',snapEnds:'スナップ 端点 投影',
   smoothJoin:'接線 連続 C1 ベジェ',bridgeEnds:'接続 G1 補間',roundTurns:'フィレット 角丸',
@@ -46,7 +52,7 @@ const aliases={
 const catalogue=Object.entries(nodeTypes).filter(([,s])=>s.output).map(([type,spec])=>{
   const terms=[type,spec.label,spec.category,aliases[type]??''];
   for(const field of Object.values(spec.fields)){
-    if(['series','palette','colors','mask'].includes(field.kind))terms.push(typeNames[field.kind]);
+    if(['series','palette','colors','mask','surface','light'].includes(field.kind))terms.push(typeNames[field.kind]);
     if(field.options)terms.push(...Object.values(field.options));
   }
   return {type,spec,index:normalize(terms.join(' '))};
