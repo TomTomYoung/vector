@@ -1,3 +1,6 @@
+import {surfaceNodes} from './nodes/surfaces.js';
+import {lightingNodes} from './nodes/lighting.js';
+import {sampleNodes,sampleDefaults,checkSamples} from './nodes/sampleLists.js';
 import {crossingNodes} from './nodes/crossings.js';
 import {joinNodes} from './nodes/joins.js';
 import {fieldNodes} from './nodes/curveFields.js';
@@ -88,7 +91,7 @@ export const nodeTypes={
   length:numeric('点の数',{points},p=>p.points.length),
   ...generators,...pointNodes,...modifiers,...regions,...parameters,...constructionNodes,...fractals,...formulas,...seriesNodes,...fields,
   ...distributions,...effects,...drawingNodes,...illustration,...lineNodes,...colorNodes,...textureNodes,...gradientNodes,...layerNodes,
-  ...crossingNodes,...joinNodes,...fieldNodes,
+  ...crossingNodes,...joinNodes,...fieldNodes,...sampleNodes,...surfaceNodes,...lightingNodes,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 
@@ -126,6 +129,7 @@ export function createNode(type,id,x,y,overrides={},inputs={}){
   const values={};
   for(const [key,f] of Object.entries(spec(type).fields))if(f.value!==undefined)values[key]=f.value;
   const n={id,type,x,y,values:{...values,...overrides},inputs:{...inputs}};
+  if(Object.hasOwn(sampleDefaults,type))n.samples=sampleDefaults[type].slice();
   if(type==='penPaths')n.strokes=[[200,350,260,65,470,460,590,230]];
   if(type==='pathLayer')n.loops=[[-110,-90,110,-90,110,90,-110,90],[-54,-40,54,-40,54,40,-54,40]];
   return n;
@@ -142,6 +146,7 @@ export function validateGraph(graph){
     if(n.type==='snapshot')checkShapes(n.shapes);
     assert(n.title===undefined||typeof n.title==='string'&&n.title.length<=60,'見出しが長すぎます。');
     if(n.type==='pathLayer')checkLoops(n.loops);
+    if(Object.hasOwn(sampleDefaults,n.type))checkSamples(n.type,n.samples);
     if(n.type==='penPaths')checkStrokes(n.strokes);
     nodes.set(n.id,n);
   }
@@ -203,6 +208,10 @@ function evaluateFrom(graph,id){
         assert(validShade({type:'linear',x1:0,y1:0,x2:1,y2:0,stops:result})&&result[0].at===0&&result.at(-1).at===1,
           'パレットの色と位置を確認してください。');
         work+=result.length;
+      }else if(output==='surface'||output==='light'){
+        assert(Array.isArray(result)&&result.length===1&&record(result[0])&&
+          Object.values(result[0]).every(v=>typeof v!=='number'||Number.isFinite(v)),'立体または光源の値を確認してください。');
+        work+=result[0].heights?.length??1;
       }else if(output==='mask'){
         assert(Array.isArray(result)&&result.length>0&&result.length<=13&&result[0].geometry?.length,'マスクの入力を確認してください。');
         work+=result.length;

@@ -338,3 +338,37 @@
 @media (max-width:760px) {
   #geometry-nodes .gn-footer { gap:2px 7px; }
 }
+
+.gn-trace [hidden] { display:none; }
+.gn-trace form { grid-template-columns:minmax(0,1fr); }
+.gn-trace label input[type=number] { width:116px; }
+.gn-trace canvas { background:white; border:1px solid #dce5ee; border-radius:7px; box-sizing:border-box; }
+.gn-pick-lines { cursor:crosshair; touch-action:none; }
+.gn-trace-view { min-width:0; }
+.gn-trace-view canvas { display:block; }
+.gn-trace-view [data-home] { min-width:46px; }
+.gn-trace-view span { margin-right:auto; }
+@media(min-width:880px){
+  .gn-trace.gn-review { width:min(96vw,1150px); max-width:96vw; box-sizing:border-box; }
+  .gn-review form { grid-template-columns:minmax(0,1fr) 330px; column-gap:22px; }
+  .gn-review form > :not(.gn-trace-view) { grid-column:2; }
+  .gn-review .gn-trace-view { grid-column:1; grid-row:1 / span 12; align-self:center; }
+}
+.gn-branches { margin-top:9px; }
+.gn-branches { display:flex; align-items:center; gap:5px; flex-wrap:wrap; color:#344e66; font-size:12px; }
+.gn-branches button,.gn-samples button,#geometry-nodes .gn-edit-samples { font:inherit; color:#185498; border:1px solid #c7d6e7; background:#f5f9ff; border-radius:6px; padding:5px 8px; cursor:pointer; }
+#geometry-nodes .gn-edit-samples { width:calc(100% - 24px); margin:4px 12px; font-size:12px; }
+.gn-samples { margin:auto; border:0; border-radius:14px; color:#183955; padding:22px; width:min(490px,84vw); max-height:88dvh; }
+.gn-samples::backdrop { background:#10203888; }
+.gn-samples h2 { margin:0; font-size:17px; }
+.gn-samples p,.gn-samples output { font-size:13px; }
+.gn-samples canvas { width:100%; background:#f1f6fc; border-radius:8px; touch-action:none; }
+.gn-data { display:grid; grid-template-columns:repeat(auto-fill,minmax(106px,1fr)); gap:5px; margin:12px 0; max-height:34dvh; overflow:auto; }
+.gn-data label { display:flex; gap:6px; align-items:center; justify-content:flex-end; font-size:12px; color:#4f657d; }
+.gn-data input { width:71px; height:28px; border-radius:5px; border:1px solid #c7d6e7; }
+.gn-samples footer { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; font-size:13px; margin-top:13px; }
+.gn-samples button[type=submit] { color:white; background:#0d736e; }
+.gn-samples button:disabled { opacity:.47; cursor:default; }
+
+#geometry-nodes [data-kind=surface] { --port:#0c658d; --wash:#d7f1ff; }
+#geometry-nodes [data-kind=light] { --port:#b15006; --wash:#fff0cb; }
