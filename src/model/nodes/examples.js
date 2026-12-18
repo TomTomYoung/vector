@@ -1,8 +1,10 @@
+import {gallery,buildGallery} from './gallery.js';
 // IDs and links use the original v1 graph format. Coordinates refer to the
 // node board. Only source values depend on the user's drawing size.
 export const extraExamples={
   seeds:'ひまわりの種', glass:'ステンドグラス', wave:'波の帯', wheels:'歯車の輪郭',
-  threads:'糸かけの星', tunnel:'四角のトンネル', daisies:'花のタイル', gauges:'長さで変わる目盛り'
+  threads:'糸かけの星', tunnel:'四角のトンネル', daisies:'花のタイル', gauges:'長さで変わる目盛り',
+  ...gallery
 };
 export function buildExample(name,add,x,y,r){
   const center={x,y};
@@ -58,6 +60,6 @@ export function buildExample(name,add,x,y,r){
       add('instance','repeat',1470,118,{},{geometry:'mark',points:'ticks'});
       add('join','join',1715,4,{},{a:'guide',b:'repeat'});
       out('join',1960,4);break;
-    default:throw Error('未対応の作例です。');
+    default:return buildGallery(name,add,x,y,r);
   }
 }

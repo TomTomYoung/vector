@@ -13,6 +13,13 @@ import {pointNodes} from './nodes/points.js';
 import {modifiers} from './nodes/modifiers.js';
 import {regions} from './nodes/regions.js';
 import {buildExample} from './nodes/examples.js';
+import {seriesNodes} from './nodes/series.js';
+import {fields} from './nodes/fields.js';
+import {effects} from './nodes/effects.js';
+import {distributions} from './nodes/distributions.js';
+import {formulas} from './nodes/formulas.js';
+import {fractals} from './nodes/fractals.js';
+import {constructionNodes} from './nodes/construction.js';
 import {parameters} from './nodes/parameters.js';
 
 export const nodeTypes={
@@ -66,7 +73,8 @@ export const nodeTypes={
     return {add:p.a+p.b,sub:p.a-p.b,mul:p.a*p.b,div:p.a/p.b}[p.op];
   }),
   length:numeric('点の数',{points},p=>p.points.length),
-  ...generators,...pointNodes,...modifiers,...regions,...parameters,
+  ...generators,...pointNodes,...modifiers,...regions,...parameters,...constructionNodes,...fractals,...formulas,...seriesNodes,...fields,
+  ...distributions,...effects,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 
@@ -163,7 +171,11 @@ function evaluateFrom(graph,id){
       }
       const result=run(args,n);
       if(output==='number')assert(Number.isFinite(result),'計算結果が大きすぎます。');
-      else if(output==='points'){
+      else if(output==='series'){
+        assert(Array.isArray(result)&&result.length>0&&result.length<=graphLimits.vertices,'数列の個数は1〜32768個です。');
+        assert(result.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e12),'数列に実数の範囲外または絶対値が1兆を超える値があります。');
+        work+=result.length;
+      }else if(output==='points'){
         assert(result.length&&result.length<=graphLimits.vertices&&result.every(validPoint),'点群の範囲か個数を確認してください。');
         work+=result.length;
       }else work+=checkShapes(result);

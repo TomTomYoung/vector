@@ -147,4 +147,47 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     assert(!readout.hidden&&readout.textContent.includes('3.14159'),'unconnected value');
     action('cancel');
   });
+  await check('Series port offers compatible nodes, draws values and inserts into a drawing in one undo step',async()=>{
+    await start();click('#nodes-btn');preset('pulse');
+    const status=q('.gn-result');
+    assert(paths()===288&&!status.hidden&&status.textContent.includes('288')&&status.querySelector('polyline'),'series preview');
+    const longWire=doc.querySelectorAll('.gn-links path[data-kind=series]')[1];
+    const card=q('[data-id=bars]'),pos=longWire.getPointAtLength(longWire.getTotalLength()/2);
+    assert(pos.y<card.offsetTop||pos.y>card.offsetTop+card.offsetHeight,'wire avoids card');
+    edit('wave-count',60);
+    assert(paths()===60&&q('[data-id=bars] .gn-source').textContent.includes('60'),'length');
+    click('[data-id=wave] [data-output]');click('[data-id=bars] [data-input=gain]');
+    assert(q('.gn-guide').textContent.includes('同じ色')&&paths()===60,'different port types');
+    click('[data-id=bars] [data-input=series]');action('add');
+    assert(q('[data-add=linspace]')&&!q('[data-add=value]'),'only series candidates');
+    click('[data-add=linspace]');assert(paths()===48,'series input');
+    action('undo');assert(paths()===60&&!q('[data-type=linspace]'),'undo');
+    action('apply');await tick();
+    const saved=graph().nodes;
+    assert(saved.find(n=>n.id==='bars').inputs.series==='wave'&&saved.find(n=>n.id==='tint').inputs.series==='wave','fan-out');
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    assert(paths()===60&&q('#gn-val-wave-count').value==='60','restored');
+    action('cancel');
+  });
+  await check('NURBS preview reacts to a weight edit, catches zero and restores with undo',async()=>{
+    await start();click('#nodes-btn');preset('weights');
+    const path=()=>q('.gn-paper path').getAttribute('d');
+    const before=path();edit('weights-b',2);
+    assert(paths()===10&&before!==path(),'shape changed');
+    edit('weights-b',0);
+    assert(q('[data-do=apply]').disabled&&q('[data-id=curve].gn-invalid'),'zero weight');
+    action('undo');action('undo');assert(path()===before,'restored');
+    action('cancel');
+  });
+  await check('Additional gallery examples and the series output filter are accessible',async()=>{
+    await start();click('#nodes-btn');
+    for(const [id,n] of Object.entries({bubbles:374,signal:95,tapes:9,lace:121,prism:24,
+      butterfly:1000,crystal:243,fern:960,tree:511,labyrinth:255,net:159})){
+      preset(id);assert(paths()===n&&!q('[data-do=apply]').disabled,id);
+    }
+    action('add');click('[data-filter=series]');
+    assert(q('[data-add=pointData]')&&q('[data-add=waveSeries]')&&!q('[data-add=seriesStats]'),'series filter');
+    action('add');action('cancel');
+  });
 }

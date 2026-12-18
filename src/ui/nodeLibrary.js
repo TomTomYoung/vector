@@ -6,6 +6,14 @@ function normalize(s){
   return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 }
 const aliases={
+  nurbs:'ナーブス 有理Bスプライン 重み',bSpline:'Bスプライン',controlBezier:'ベジエ 制御点',catmullRom:'スプライン カトマルロム',
+  distanceField:'距離 フィールド',proximity:'近接 フィールド',noiseField:'乱数 フィールド ノイズ',waveSeries:'波 サイン 正弦 関数',
+  scaleBy:'大きさ サイズ 倍率',translateBy:'位置 ずらす',colorBy:'色 グラデーション',opacityBy:'透明度 不透明度',
+  threshold:'マスク 条件 判定',maskShapes:'マスク 条件 フィルタ',maskPoints:'マスク 条件 フィルタ',
+  pointData:'座標 インデックス 番号',shapeData:'属性 インデックス',seriesStats:'統計 平均 標準偏差',
+  separated:'最小距離 ランダム',halton:'準乱数',stipple:'点描 ドット 網点',hatch:'斜線 ハッチング',shadow:'ドロップシャドウ',
+  kaleidoscope:'対称 模様',arcWarp:'アーチ',shortestTree:'樹形図 MST',superformula:'ギーリス スーパーフォーミュラ',
+  koch:'雪の結晶',fern:'植物 バーンズリー',tree:'樹木',lemniscate:'無限大 レムニスケート',involute:'インボリュート',
   snapshot:'コピー 取り込み',ellipse:'丸 円形 circle',rectangle:'矩形 四角',polygon:'三角形 六角形',
   cubic:'ベジエ bezier',hypotrochoid:'スピログラフ',spiral:'渦巻 スパイラル',sunflower:'黄金角 フィボナッチ',
   hexPoints:'蜂の巣 ハニカム',scatterInside:'ランダム',randomDisk:'ランダム',randomRect:'ランダム',
@@ -19,6 +27,7 @@ const aliases={
 const catalogue=Object.entries(nodeTypes).filter(([,s])=>s.output).map(([type,spec])=>{
   const terms=[type,spec.label,spec.category,aliases[type]??''];
   for(const field of Object.values(spec.fields)){
+    if(field.kind==='series')terms.push('数列');
     if(field.options)terms.push(...Object.values(field.options));
   }
   return {type,spec,index:normalize(terms.join(' '))};

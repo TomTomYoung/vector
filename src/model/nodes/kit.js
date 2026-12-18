@@ -1,6 +1,6 @@
 // Common typed sockets and bounded contour operations.
 export const graphLimits = {nodes:64, shapes:1024, vertices:32768, work:180000, bytes:512000};
-export const typeNames = {geometry:'図形', points:'点群', number:'数値'};
+export const typeNames = {geometry:'図形', points:'点群', number:'数値', series:'数列'};
 const number=(label,value,min=-1e5,max=1e5,integer=false)=>({kind:'number',label,value,min,max,integer});
 const positive=(label,value)=>number(label,value,0.001);
 const count=(label,value,max=256,min=1)=>number(label,value,min,max,true);
@@ -104,4 +104,11 @@ export function wholePath(s){return s.closed?[...s.points,s.points[0]]:s.points;
 export function allPoints(list){return list.flatMap(s=>s.points);}
 export function category(group,kind='geometry'){
   return (label,fields,run,help)=>node(group,label,kind,fields,run,help);
+}
+
+export function colorMix(a,b,t){
+  return '#'+[1,3,5].map(i=>{
+    const read=c=>parseInt(c.slice(i,i+2),16);
+    return Math.round(lerp(read(a),read(b),t)).toString(16).padStart(2,'0');
+  }).join('');
 }

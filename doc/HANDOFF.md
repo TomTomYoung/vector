@@ -4,9 +4,9 @@
 
 ## ジオメトリノード
 
-[ノード編集の手順と制限](geometry-nodes.md)および[作例](../index.html?example=nodes)を追加しました。上部の「ノード」で図形・点群・数値を接続できます。出力はレイヤー上のSVGグループになり、選択して「ノードを再編集」で更新できます。ノードの編集履歴は適用時に作図履歴1件にまとまります。
+[ノード編集の手順と制限](geometry-nodes.md)および[作例](../index.html?example=nodes)を追加しました。上部の「ノード」で図形・点群・数値・数列を接続できます。出力はレイヤー上のSVGグループになり、選択して「ノードを再編集」で更新できます。ノードの編集履歴は適用時に作図履歴1件にまとまります。
 
-ノードは126種類で、作例は11本です。[ひまわりの種](../index.html?example=nodes&preset=seeds)や[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
+ノードは256種類で、作例は24本です。[音の花](../index.html?example=nodes&preset=pulse)、[重みで変わる曲線](../index.html?example=nodes&preset=weights)、[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
 
 ## 寸法拘束・厳密演算・品質メッシュ・GPU描画・NURBSの枝比較
 
