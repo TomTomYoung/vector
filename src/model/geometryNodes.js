@@ -1,3 +1,5 @@
+import {colorNodes} from './nodes/colors.js';
+import {lineNodes} from './nodes/lines.js';
 import {indexGroups} from './nodeGroups.js';
 import {drawingExamples,drawingExample} from './nodes/drawingExamples.js';
 import {ringsOf} from './nodes/contours.js';
@@ -80,7 +82,7 @@ export const nodeTypes={
   }),
   length:numeric('点の数',{points},p=>p.points.length),
   ...generators,...pointNodes,...modifiers,...regions,...parameters,...constructionNodes,...fractals,...formulas,...seriesNodes,...fields,
-  ...distributions,...effects,...drawingNodes,...illustration,
+  ...distributions,...effects,...drawingNodes,...illustration,...lineNodes,...colorNodes,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 
@@ -181,12 +183,21 @@ function evaluateFrom(graph,id){
       for(const [key,f] of Object.entries(fields)){
         if(Object.hasOwn(n.inputs,key)){
           args[key]=evaluate(nodes.get(n.inputs[key]));
-          if(f.kind==='number')checkValue(f,args[key]);
+          if(f.kind==='number'||f.kind==='color')checkValue(f,args[key]);
         }else assert(f.value!==undefined,f.label+' を接続してください。');
       }
       const result=run(args,n);
       if(output==='number')assert(Number.isFinite(result),'計算結果が大きすぎます。');
-      else if(output==='portrait'){
+      else if(output==='color')checkValue({kind:'color',label},result);
+      else if(output==='colors'){
+        assert(Array.isArray(result)&&result.length&&result.length<=graphLimits.vertices&&
+          result.every(v=>validField({kind:'color'},v)),'色列の値か個数を確認してください。');
+        work+=result.length;
+      }else if(output==='palette'){
+        assert(validShade({type:'linear',x1:0,y1:0,x2:1,y2:0,stops:result})&&result[0].at===0&&result.at(-1).at===1,
+          'パレットの色と位置を確認してください。');
+        work+=result.length;
+      }else if(output==='portrait'){
         assert(result.length>=1&&result.length<=3&&result.every(p=>validPoint(p)&&p.scale>0),'人物の設定を確認してください。');
       }else if(output==='series'){
         assert(Array.isArray(result)&&result.length>0&&result.length<=graphLimits.vertices,'数列の個数は1〜32768個です。');

@@ -1,5 +1,13 @@
 // Exact renderer-generated path commands accompany sampled points. Arrays
 // loaded from JSON have no entries here, so they can only render as polygons.
+// A variable-width stroke is one outline. An ink sample belongs to the pair
+// of opposite points at each station. Never attach renderer data to saved JSON.
+const bands=new WeakMap();
+export function rememberBands(points,fill,colors){bands.set(points,{fill,colors});}
+export function bandsOf(s){
+  const data=bands.get(s.points);
+  return data&&data.fill===s.fill?data.colors:null;
+}
 const curves=new WeakMap(),masks=new WeakMap(),rings=new WeakMap();
 export const ringsOf=points=>rings.get(points);
 export const rememberRings=(points,data)=>rings.set(points,data);
@@ -10,6 +18,7 @@ export const segmentsOf=points=>curves.get(points)?.segments;
 export function withMask(points,clip){
   // The same geometry can feed masked and unmasked branches.
   const out=points.slice();
+  if(bands.has(points))bands.set(out,bands.get(points));
   if(curves.has(points))curves.set(out,curves.get(points));
   if(rings.has(points))rings.set(out,rings.get(points));
   setMask(out,clip);
@@ -32,6 +41,7 @@ export function mapContours(list,fn,affine=false){
   function mapped(points){
     const out=points.map(fn);
     if(rings.has(points))rings.set(out,rings.get(points));
+    if(bands.has(points))bands.set(out,bands.get(points));
     const curve=affine&&curves.get(points);
     if(curve)rememberCurve(out,curve.segments.map(segment=>segment.map(fn)),curve.closed);
     return out;

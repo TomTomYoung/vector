@@ -1,4 +1,4 @@
-import {vectorPath,maskOf,ringsOf} from '../model/nodes/contours.js';
+import {vectorPath,maskOf,ringsOf,bandsOf} from '../model/nodes/contours.js';
 import {evaluateGraph, graphLimits, parseGraph} from '../model/geometryNodes.js';
 
 const ns='http://www.w3.org/2000/svg';
@@ -52,10 +52,11 @@ export function snapshotSelection(canvas,selection){
   });
 }
 let serial=0;
-function paintServer(defs,shade){
+function paintServer(defs,shade,absolute=false){
   const radial=shade.type==='radial';
   const g=document.createElementNS(ns,radial?'radialGradient':'linearGradient');
   do{g.id='vector-shade-'+(++serial);}while(document.getElementById(g.id));
+  if(absolute)g.setAttribute('gradientUnits','userSpaceOnUse');
   for(const key of radial?['cx','cy','r']:['x1','x2','y1','y2'])g.setAttribute(key,shade[key]);
   for(const s of shade.stops){
     const el=document.createElementNS(ns,'stop');
@@ -86,6 +87,31 @@ function pathData(points,closed){
   if(rings)return compound(points,rings);
   return vectorPath(points)??'M'+points.map(p=>(+p.x.toFixed(6))+','+(+p.y.toFixed(6))).join('L')+(closed?'Z':'');
 }
+// Adjacent antialiased polygons leave hairline cracks. Paint past each
+// interior joint and clip the entire opaque run once, including at the tips.
+// Apply opacity to the assembled stroke so overlaps cannot darken the ink.
+function paintBands(defs,outline,points,colors,opacity){
+  const clip=document.createElementNS(ns,'clipPath'),boundary=document.createElementNS(ns,'path');
+  do{clip.id='vector-band-'+(++serial);}while(document.getElementById(clip.id));
+  boundary.setAttribute('d',outline.getAttribute('d'));clip.append(boundary);defs.append(clip);
+  const run=document.createElementNS(ns,'g');
+  run.setAttribute('clip-path','url(#'+clip.id+')');
+  run.setAttribute('opacity',opacity);
+  const center=i=>({x:(points[i].x+points.at(-i-1).x)/2,y:(points[i].y+points.at(-i-1).y)/2});
+  for(let i=0;i<colors.length-1;i++){
+    const a=center(i),b=center(i+1),end=Math.min(i+2,colors.length-1);
+    const strip=document.createElementNS(ns,'path');
+    strip.setAttribute('d',pathData(points.slice(i,end+1).concat(points.slice(points.length-end-1,points.length-i)),true));
+    let ink=colors[i];
+    if(ink!==colors[i+1]&&(a.x!==b.x||a.y!==b.y)){
+      ink=paintServer(defs,{type:'linear',x1:a.x,y1:a.y,x2:b.x,y2:b.y,
+        stops:[{at:0,color:ink,alpha:1},{at:1,color:colors[i+1],alpha:1}]},true);
+    }
+    strip.setAttribute('fill',ink);strip.setAttribute('stroke','none');
+    run.append(strip);
+  }
+  return run;
+}
 export function renderContours(shapes){
   const group=document.createElementNS(ns,'g'),defs=document.createElementNS(ns,'defs'),paints=new Map(),clips=new Map();
   for(const s of shapes){
@@ -107,7 +133,17 @@ export function renderContours(shapes){
     path.setAttribute('stroke-width',s.width);
     path.setAttribute('stroke-linejoin','round');
     if(s.strokeOpacity!==undefined)path.setAttribute('stroke-opacity',s.strokeOpacity);
-    if(typeof s.fill==='object'){
+    const colors=bandsOf(s);
+    if(colors){
+      const run=paintBands(defs,path,s.points,colors,s.opacity);
+      if(mask){
+        const wrapper=document.createElementNS(ns,'g');
+        wrapper.setAttribute('clip-path',path.getAttribute('clip-path'));
+        wrapper.append(run);group.append(wrapper);
+      }else group.append(run);
+      if(!s.width||s.stroke==='none')continue;
+      path.setAttribute('fill','none');
+    }else if(typeof s.fill==='object'){
       const key=JSON.stringify(s.fill);
       if(!paints.has(key))paints.set(key,paintServer(defs,s.fill));
       path.setAttribute('fill',paints.get(key));

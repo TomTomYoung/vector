@@ -230,6 +230,48 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     click('[data-view=side]');action('apply');await tick();
     assert(output()===g&&g.querySelectorAll('clipPath').length===1,'in-place');
   });
+  await check('Stroke pressure, palette stops and along-path gradients survive editing and SVG reload',async()=>{
+    await start();click('#nodes-btn');preset('inkWave');
+    const outer=()=>q('.gn-paper clipPath path').getAttribute('d');
+    const prev=outer();
+    const bands=()=>doc.querySelectorAll('.gn-paper linearGradient[gradientUnits="userSpaceOnUse"]');
+    assert(bands().length>20&&q('.gn-stats').textContent==='1 図形','one continuous stroke');
+    edit('pressure-middle',28);assert(outer()!==prev,'width changes');
+    action('undo');assert(outer()===prev,'pressure undo');
+    edit('swatches-start','#a81155');
+    assert(bands()[0].firstElementChild.getAttribute('stop-color')==='#a81155','new color');
+    click('[data-id=colors] .gn-handle');
+    assert(q('.gn-result[data-kind=colors] .gn-swatch')&&q('.gn-result').textContent.includes('65'),'color series readout');
+    edit('stroke-opacity',60);action('apply');await tick();
+    assert(output().querySelector('g[clip-path]').getAttribute('opacity')==='0.6','joint opacity');
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    assert(output().querySelector('linearGradient[gradientUnits="userSpaceOnUse"]'),'absolute gradients retained');
+    w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    assert(outer()===prev&&q('#gn-val-swatches-start').value==='#a81155','editable reload');
+    action('cancel');
+  });
+  await check('Color ports work across groups and legacy color fields keep their local values',async()=>{
+    await start();click('#nodes-btn');preset('inkEye');
+    const stops=()=>[...doc.querySelectorAll('.gn-paper stop')].map(s=>s.getAttribute('stop-color'));
+    const before=stops();
+    edit('base-ink','#ea5341');
+    assert(stops().includes('#ea5341')&&before.filter((c,i)=>c!==stops()[i]).length>=4,'linked shadow, iris, glow');
+    click('[data-id=colorsGroup] .gn-open');
+    assert(q('[data-id=ramp] [data-field=middle] .gn-source').textContent==='#ea5341','wired swatch');
+    click('[data-id=ramp] [data-field=middle] .gn-cut');
+    assert(q('#gn-val-ramp-middle').value==='#3d8ccf','local value restored');
+    action('undo');assert(stops().includes('#ea5341'),'undo cut');
+    action('add');click('[data-filter=palette]');
+    assert(q('[data-add=palette3]')&&!q('[data-add=solidColor]'),'palette filter');
+    action('add');preset('irisStudy');
+    click('[data-id=ocean] [data-input=middle]');action('add');
+    assert(q('[data-add=solidColor]')&&!q('[data-add=palette3]'),'only colors');
+    click('[data-add=solidColor]');edit('n1-ink','#38ce87');
+    assert(stops().includes('#38ce87'),'legacy gradient bound');
+    click('[data-id=ocean] [data-field=middle] .gn-cut');
+    assert(q('#gn-val-ocean-middle').value==='#235aba','legacy setting restored');
+    action('cancel');
+  });
   await check('Nested group cards preserve external wires, undo, edits and SVG reopening',async()=>{
     await start();click('#nodes-btn');
     const panel='.gn-group-panel',name=()=>q(panel+' input');

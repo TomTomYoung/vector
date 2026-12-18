@@ -315,3 +315,18 @@
   #geometry-nodes .gn-tools #gn-jump { min-width:42px; }
   .gn-path { padding-inline:5px; gap:2px; }
 }
+
+#geometry-nodes [data-kind=color] { --port:#bd3760; --wash:#ffe7ec; }
+#geometry-nodes [data-kind=palette] { --port:#5a49ae; --wash:#ebe9ff; }
+#geometry-nodes [data-kind=colors] { --port:#967000; --wash:#fff4d2; }
+.gn-swatch { display:block; height:15px; border-radius:4px; box-shadow:inset 0 0 0 1px #131b322b; }
+.gn-result .gn-swatch { margin-top:4px; }
+.gn-source:has(.gn-swatch) { display:flex; align-items:center; gap:4px; }
+.gn-source .gn-swatch { width:68px; }
+.gn-source .gn-swatch.gn-solid { width:16px; }
+#geometry-nodes .gn-source:has(.gn-swatch) { min-width:18px; }
+#geometry-nodes .gn-source .gn-swatch { flex-shrink:0; }
+@media(max-width:760px) {
+  #geometry-nodes .gn-footer { gap:2px 8px; }
+  .gn-source .gn-swatch { width:52px; }
+}

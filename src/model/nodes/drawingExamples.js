@@ -1,8 +1,9 @@
 // Sample drawings are recipes, not node types. This module only assembles
 // editable input values and wires; none of it is used to evaluate a saved graph.
-export const drawingExamples={blueInk:'曲線と色面で描く人物',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
+export const drawingExamples={inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
 export function drawingExample(name,add,cx,cy,width,height){
-  const close=name==='irisStudy',strip=name==='silkStudy';
+  if(name==='inkWave')return inkWave(add,cx,cy,width,height);
+  const study=name==='inkEye',close=study||name==='irisStudy',strip=name==='silkStudy';
   const s=.9*Math.min(width/(close?150:strip?290:560),height/(close?125:strip?460:800));
   const X=x=>cx+s*(x-(close?396:strip?434:290)),Y=y=>cy+s*(y-(close?415:strip?330:440));
   const pts=c=>c.map((a,i)=>+(i%2?Y(a):X(a)).toFixed(4));
@@ -47,8 +48,17 @@ export function drawingExample(name,add,cx,cy,width,height){
     put('curveFace','rim',{ink:'#582b36',width:s*1.1},{a:'upper',b:'lower'});
     gradient('white','rim','#241f3c','#f7edf1','#fffdf8',40);
     oval('iris',391,435,32,38);
-    gradient('ocean','iris','#040824','#235aba','#47fffd',42);
-    glow('spark',391,453,31,20,'#75ffff',91);
+    if(study){
+      put('solidColor','base',{ink:'#196be0'}).title='瞳の基準色';
+      put('adjustColor','shade',{h:14,s:4,v:-65},{ink:'base'}).title='暗部';
+      put('adjustColor','light',{h:-35,s:-20,v:18},{ink:'base'}).title='反射色';
+      put('palette3','ramp',{at:44},{start:'shade',middle:'base',end:'light'}).title='虹彩の配色';
+      put('paletteFill','ocean',{},{geometry:'iris',palette:'ramp'});
+      put('glow','spark',{x:X(391),y:Y(453),rx:31*s,ry:20*s,opacity:91},{color:'light'});
+    }else{
+      gradient('ocean','iris','#040824','#235aba','#47fffd',42);
+      glow('spark',391,453,31,20,'#75ffff',91);
+    }
     oval('pupil',391,432,7.7,17);
     process('paint','black','pupil',{stroke:'#111536',width:0,fill:'#060c26',opacity:100});
     glow('glint',375,417,14,10,'#ffffff',98);
@@ -60,7 +70,11 @@ export function drawingExample(name,add,cx,cy,width,height){
     ],'#ffffff');
     stack('reflections','ocean','spark','black','glint','pinlights');
     put('clipInside','window',{},{geometry:'reflections',b:'rim'});
-    process('strokeProfile','liner','upper',{ink:'#171326',start:s*1.3,middle:13*s,end:6*s,peak:67});
+    if(study){
+      put('pressure','force',{start:.5,middle:10,end:4,peak:68,rise:.8,fall:1.3}).title='まぶたの筆圧';
+      put('linspace','inside',{first:0,last:0,count:2}).title='内側の幅';
+      put('sideStroke','liner',{ink:'#171326',scale:s},{geometry:'upper',left:'force',right:'inside'});
+    }else process('strokeProfile','liner','upper',{ink:'#171326',start:s*1.3,middle:13*s,end:6*s,peak:67});
     pen('lashes',[
       [423,404,441,404,455,396,462,386,459,401,449,415,444,422],
       [432,404,449,408,458,401,465,398,455,410,449,413,439,415],
@@ -71,7 +85,22 @@ export function drawingExample(name,add,cx,cy,width,height){
     tube('brow','browLine',7,'#20375e');
     join('ridges','folds','brow');
     stack('eyeLayer','white','window','liner','lashes','ridges');
-    if(close){finish('eyeLayer');return;}
+    if(close){
+      finish('eyeLayer');
+      if(study){
+        const byId=new Map(rows.flat().map(n=>[n.id,n]));
+        const place=(id,x,y)=>Object.assign(byId.get(id),{x,y});
+        place('base',0,0);place('force',0,172);place('end',810,190);
+        place('shade',0,0);place('light',0,236);place('ramp',270,130);
+        const colors=['shade','light','ramp'];
+        return [
+          {id:'colorsGroup',title:'配色',x:270,y:0,members:colors},
+          {id:'shapeGroup',title:'曲線と重ね順',x:540,y:102,members:[...byId.keys()].filter(id=>
+            !['base','force','end',...colors].includes(id))}
+        ];
+      }
+      return;
+    }
     mirror('both','eyeLayer',307);
   }
   // A sequence of paired cubics. Each pair is editable in either source.
@@ -177,4 +206,17 @@ export function drawingExample(name,add,cx,cy,width,height){
   layout(['back','neck'],['navy','warmth','clothGroup','ears'],['background']);
   layout(['backGroup','faceGroup','hairGroup'],['picture'],['end']);
   return groups;
+}
+
+
+function inkWave(add,x,y,w,h){
+  const s=Math.min(w/740,h/440,10);
+  add('cubic','path',0,0,{x1:x-310*s,y1:y+104*s,x2:x-25*s,y2:y-370*s,
+    x3:x+14*s,y3:y+340*s,x4:x+310*s,y4:y-109*s,steps:72}).title='基準曲線';
+  add('linePosition','positions',268,0,{count:65},{geometry:'path'});
+  add('palette3','swatches',268,165,{start:'#151a64',middle:'#127dcf',end:'#04dad4',at:48});
+  add('rampColors','colors',536,66,{},{palette:'swatches',series:'positions'});
+  add('pressure','pressure',536,230,{start:0,middle:72,end:0,peak:40,rise:.8,fall:1.4});
+  add('colorStroke','stroke',804,74,{scale:s},{geometry:'path',widths:'pressure',colors:'colors'});
+  add('output','end',1072,74,{},{geometry:'stroke'});
 }
