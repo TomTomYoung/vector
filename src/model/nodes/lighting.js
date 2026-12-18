@@ -4,7 +4,8 @@ import {normalize,sampleSurface,projectShadow,surface} from './surfaces.js';
 import {grid,maskedField} from './curveFields.js';
 
 const lamp=category('光源','light'),measure=category('陰影の計算','series'),draw=category('陰影の描画');
-const light=port('光源','light'),sample={points,surface,light};
+export const light=port('光源','light');
+const sample={points,surface,light};
 const percent=(name,n,max=100)=>number(name+' %',n,0,max);
 const energy=percent('強さ',100,500);
 const gloss=number('光沢の指数',36,1,512);
@@ -12,21 +13,21 @@ const ambient=percent('環境光',14);
 const steps=count('明暗の段階',3,16,2);
 const bias=number('境界の調整',0,-1,1);
 const modes=choices('塗り方',{smooth:'滑らか',cell:'セル塗り',specular:'光沢だけ',rim:'縁の光だけ'},'smooth');
-function direction(l,v,z){
+export function direction(l,v,z){
   if(l.kind==='sun')return l;
   const x=l.x-v.x,y=l.y-v.y,d=l.z-z;
   return {...normalize(x,y,d),power:l.power/(1+(x*x+y*y+d*d)/(l.range*l.range))};
 }
 const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
-function strength(n,l){
+export function strength(n,l){
   return Math.max(0,dot(n,l))*l.power;
 }
-function specular(n,l,exponent){
+export function specular(n,l,exponent){
   if(dot(n,l)<=0||l.z<=-1)return 0;
   const h=normalize(l.x,l.y,l.z+1);
   return Math.pow(unit(dot(n,h)),exponent)*l.power;
 }
-function rim(n,l,power){
+export function rim(n,l,power){
   return (1-unit(n.z))**power*strength(n,l);
 }
 const quantize=(v,n,b)=>Math.round(unit(v+b)*(n-1))/(n-1);

@@ -1,10 +1,12 @@
+import {relightExample,relightExamples} from './relightExamples.js';
 import {lightExample,lightExamples} from './lightExamples.js';
 import {fieldExample,fieldExamples} from './fieldExamples.js';
 import {inkExample,inkExamples} from './inkExamples.js';
 // Sample drawings are recipes, not node types. This module only assembles
 // editable input values and wires; none of it is used to evaluate a saved graph.
-export const drawingExamples={...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
+export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
 export function drawingExample(name,add,cx,cy,width,height){
+  if(Object.hasOwn(relightExamples,name))return relightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(lightExamples,name))return lightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(fieldExamples,name))return fieldExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(inkExamples,name))return inkExample(name,add,cx,cy,width,height,drawingExample);

@@ -16,7 +16,11 @@
 
 線と色の第4段階では、[線画の細線化と分岐の抽出](../src/model/nodes/inkSkeleton.js)を端末内のワーカーで実行し、[中心線と標本のグラフ](../src/model/nodes/strokeGraph.js)へ変換します。幅・濃度・色を保存する標本は2〜256点で、[左右の筆圧と色](../index.html?example=nodes&preset=inkSamples)でも編集できます。画像データは保存しません。[補助立体](../src/model/nodes/surfaces.js)と[光源](../src/model/nodes/lighting.js)は専用の型で接続し、陰影と落ち影をSVG図形に変換します。[顔と前髪](../index.html?example=nodes&preset=litPortrait)、[立体と落ち影](../index.html?example=nodes&preset=litStudio)、[点光源とセル塗り](../index.html?example=nodes&preset=litCells)は汎用ノードを使った作例です。[計算試験](../tests/inkLight.test.mjs)では交差、閉じた線、左右幅、法線、光の減衰、影の投影方向を検査します。
 
-ノードは51分類363種類で、作例は45本です。[汎用ノードだけで描いた作例](../index.html?example=nodes&preset=blueInk)、[青い髪の3方向](../index.html?example=nodes&preset=portrait)、[音の花](../index.html?example=nodes&preset=pulse)、[重みで変わる曲線](../index.html?example=nodes&preset=weights)、[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
+線と色の第5段階で[線上の照明と筆圧](../src/model/nodes/inkLight.js)を追加しました。[線と塗りを一緒に照らす](../index.html?example=nodes&preset=relitPortrait)は既存の人物作例を汎用ノードで拡張し、同じ光源を線と面に使います。線画の取り込みでも共通光源を追加できます。
+
+「着色工程・下塗りと陰影」は[素材と残差の推定](../src/model/nodes/paintTrace.js)をワーカーで処理し、[通常の編集用グラフ](../src/model/nodes/paintGraph.js)に変換します。[比較画面](../src/ui/paintReview.js)では実際のSVGを描画して元画像とのRGB平均絶対誤差を計算し、選んだ工程だけを取り込みます。保存形式は版1で、画像や推定用の画素列は含みません。[計算試験](../tests/paintRecovery.test.mjs)と[操作試験](../tests/geometryNodes.mjs)を用意しています。
+
+ノードは56分類381種類で、作例は50本です。[汎用ノードだけで描いた作例](../index.html?example=nodes&preset=blueInk)、[青い髪の3方向](../index.html?example=nodes&preset=portrait)、[音の花](../index.html?example=nodes&preset=pulse)、[重みで変わる曲線](../index.html?example=nodes&preset=weights)、[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
 
 [画像の分解](../src/model/nodes/trace.js)はローカルのワーカーで行い、[通常のグラフ](../src/model/nodes/layerGraph.js)へ変換します。[汎用作図の作例](../src/model/nodes/drawingExamples.js)はノードの値と配線を記述し、[作図と着色](../src/model/nodes/drawing.js)側には作例の座標や人物に固有の処理を持ち込みません。
 

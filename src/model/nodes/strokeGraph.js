@@ -38,14 +38,20 @@ function bundles(branches,selected){
       width:2**(at(3)/45),opacity:at(4)/1.6,strokes:batch.map(v=>v.b.controls)};
   });
 }
-export function strokeGraph(trace,paper,selection=trace.branches.slice(0,maxBranches).map((_,i)=>i),includeRest=false){
+export function strokeGraph(trace,paper,selection=trace.branches.slice(0,maxBranches).map((_,i)=>i),includeRest=false,relight=false){
   if(!selection.length||selection.length>maxBranches||new Set(selection).size!==selection.length||
      !selection.every(i=>Number.isInteger(i)&&trace.branches[i]))throw Error('1〜20本の線を選んでください。');
+  if(relight&&selection.length>maxBranches-1)throw Error('光源と立体を追加するときは19本まで選んでください。');
   if(includeRest&&selection.length>fullDetail)throw Error('全体を取り込むときに筆圧を調整できる線は12本までです。');
   const scale=Math.min(paper.width/trace.width,paper.height/trace.height);
   const x=paper.x+(paper.width-trace.width*scale)/2,y=paper.y+(paper.height-trace.height*scale)/2;
   const nodes=[],groups=[];
   const add=(...args)=>{const n=createNode(...args);nodes.push(n);return n;};
+  if(relight){
+    const rx=trace.width*scale/2,ry=trace.height*scale/2;
+    add('ellipsoidSurface','form',-310,-100,{x:x+rx,y:y+ry,rx,ry,rz:Math.min(rx,ry)}).title='線を載せる立体';
+    add('sunLight','sun',-310,340).title='線の共通光源';
+  }
   const round=n=>+n.toFixed(4);
   let row=selection.map((index,i)=>{
     const b=trace.branches[index],id='branch'+(index+1);
@@ -60,8 +66,9 @@ export function strokeGraph(trace,paper,selection=trace.branches.slice(0,maxBran
       n.samples=b[key].map(v=>key==='left'||key==='right'?round(v*scale):v);
       inputs[key]=n.id;
     }
-    const ink=add('sideTintStroke',id+'Ink',550,135,{},inputs);
-    const top=i*145;
+    const ink=relight?add('relightStroke',id+'Ink',550,0,{count:b.left.length},{...inputs,surface:'form',light:'sun'}):
+      add('sideTintStroke',id+'Ink',550,135,{},inputs);
+    const top=i*(relight?196:145);
     groups.push({id,title:'線 '+(index+1)+(b.loop?'・環':''),x:0,y:top,members:[...Object.values(inputs),ink.id]});
     return {id:ink.id,y:top};
   });

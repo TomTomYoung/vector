@@ -1,24 +1,24 @@
 import {createNode as node,validateGraph,graphLimits} from '../geometryNodes.js';
 
-export function layerGraph(trace,paper){
-  const nodes=[];
+export function regionNode(trace,paper,{ink,opacity,paths,detail},id,y){
   const scale=Math.min(paper.width/trace.width,paper.height/trace.height);
   const cx=paper.x+paper.width/2,cy=paper.y+paper.height/2;
-  let group=trace.layers.map(({ink,opacity,paths,detail},i)=>{
-    let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
-    for(const ring of paths)for(let k=0;k<ring.length;k+=2){
-      l=Math.min(l,ring[k]);r=Math.max(r,ring[k]);
-      t=Math.min(t,ring[k+1]);b=Math.max(b,ring[k+1]);
-    }
-    const u=(l+r)/2,v=(t+b)/2;
-    const n=node('pathLayer','color'+(i+1),0,355*i,{
-      x:cx+(u-trace.width/2)*scale,y:cy+(v-trace.height/2)*scale,scale,ink,opacity,
-      round:trace.epsilon?55:0,bleed:trace.epsilon?Math.min(100,scale*(detail ? .42:trace.epsilon*.92)):0
-    });
-    n.loops=paths.map(r=>r.map((a,i)=>a-(i%2?v:u)));
-    nodes.push(n);
-    return n;
+  let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+  for(const ring of paths)for(let k=0;k<ring.length;k+=2){
+    l=Math.min(l,ring[k]);r=Math.max(r,ring[k]);
+    t=Math.min(t,ring[k+1]);b=Math.max(b,ring[k+1]);
+  }
+  const u=(l+r)/2,v=(t+b)/2;
+  const n=node('pathLayer',id,0,y,{
+    x:cx+(u-trace.width/2)*scale,y:cy+(v-trace.height/2)*scale,scale,ink,opacity,
+    round:trace.epsilon?55:0,bleed:trace.epsilon?Math.min(100,scale*(detail ? .42:trace.epsilon*.92)):0
   });
+  n.loops=paths.map(r=>r.map((a,i)=>a-(i%2?v:u)));
+  return n;
+}
+export function layerGraph(trace,paper){
+  const nodes=trace.layers.map((l,i)=>regionNode(trace,paper,l,'color'+(i+1),355*i));
+  let group=nodes.slice();
   // Use the ordinary layer and join nodes so every branch can be rewired.
   let x=0;
   while(group.length>1){

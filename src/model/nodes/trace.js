@@ -13,7 +13,7 @@ function closest(pixel,palette){
   }
   return id;
 }
-function quantize(data,k){
+export function quantize(data,k){
   // Four channels at 5/5/5/3 bits bound the work even for photographs.
   const bins=new Int32Array(1<<18),colors=[];
   const index=new Int32Array(data.length/4);
@@ -71,7 +71,7 @@ function quantize(data,k){
 
 // Merge tiny connected islands into their most common neighbour. Do not
 // paint across transparent pixels, even for a small hole in a solid area.
-function denoise(labels,w,h,n,min){
+export function denoise(labels,w,h,n,min){
   if(min<=1)return;
   const seen=new Uint8Array(labels.length),queue=new Int32Array(labels.length);
   const counts=new Int32Array(n);
@@ -96,7 +96,7 @@ function denoise(labels,w,h,n,min){
     if(tail<min)for(let j=0;j<tail;j++)labels[queue[j]]=neighbor;
   }
 }
-function loops(labels,w,h,palette){
+export function loops(labels,w,h,palette){
   const flags=new Uint8Array(w*h),layers=palette.map(()=>({count:0,rings:[]}));
   for(let i=0;i<flags.length;i++){
     const id=labels[i];
@@ -143,7 +143,7 @@ function loops(labels,w,h,palette){
 
 // Iterative Douglas-Peucker. Start from two separated vertices on the
 // closed outline. Keep the three corners of even the smallest triangle.
-function simplify(r,epsilon){
+export function simplify(r,epsilon){
   const len=r.length;
   if(len<=8||!epsilon)return r;
   let far=0,max=-1;

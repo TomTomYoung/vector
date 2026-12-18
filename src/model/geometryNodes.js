@@ -1,3 +1,5 @@
+import {inkLightNodes} from './nodes/inkLight.js';
+import {paintNodes} from './nodes/paintNodes.js';
 import {surfaceNodes} from './nodes/surfaces.js';
 import {lightingNodes} from './nodes/lighting.js';
 import {sampleNodes,sampleDefaults,checkSamples} from './nodes/sampleLists.js';
@@ -91,7 +93,7 @@ export const nodeTypes={
   length:numeric('点の数',{points},p=>p.points.length),
   ...generators,...pointNodes,...modifiers,...regions,...parameters,...constructionNodes,...fractals,...formulas,...seriesNodes,...fields,
   ...distributions,...effects,...drawingNodes,...illustration,...lineNodes,...colorNodes,...textureNodes,...gradientNodes,...layerNodes,
-  ...crossingNodes,...joinNodes,...fieldNodes,...sampleNodes,...surfaceNodes,...lightingNodes,
+  ...crossingNodes,...joinNodes,...fieldNodes,...sampleNodes,...surfaceNodes,...lightingNodes,...inkLightNodes,...paintNodes,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 

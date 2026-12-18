@@ -40,21 +40,53 @@ export function layerPanel(editor){
   const swatches=document.createElement('div');
   swatches.className='gn-swatches';
   panel.innerHTML='<h3>色面と輪郭</h3><p>図形か色を選択。図形を押すと輪郭の点を動かせます。ホイールで拡大できます。</p>';
+  const choose=n=>{editor.handles.loop=null;editor.select(n.id);layerPanel(editor);editor.handles.draw();};
+  const group=editor.graph.groups?.find(g=>g.members.includes(active.id));
+  const visible=group?layers.filter(n=>group.members.includes(n.id)):layers;
+  if(group){
+    const select=document.createElement('select');
+    select.className='gn-material';select.setAttribute('aria-label','素材と色面');
+    const names=new Map();
+    for(const g of editor.graph.groups)for(const id of g.members)names.set(id,g.title);
+    for(const [i,n] of layers.entries()){
+      const title=n.title??(names.get(n.id)??'色面')+' '+(i+1);
+      select.add(new Option(title,n.id,false,n===active));
+    }
+    select.onchange=()=>choose(editor.get(select.value));panel.append(select);
+    const label=document.createElement('h4');label.textContent=group.title;panel.append(label);
+  }
   panel.append(swatches);
-  for(const [i,n] of layers.entries()){
+  for(const [i,n] of visible.entries()){
     const b=document.createElement('button');
-    b.title=(i+1)+'　'+n.values.ink+'　'+n.loops.length+'本';
+    b.title=(n.title??i+1)+'　'+n.values.ink+'　'+n.loops.length+'本';
     b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(n===active));
     b.style.setProperty('--color',n.values.ink);
     b.dataset.layer=n.id;
-    b.onclick=()=>{editor.handles.loop=null;editor.select(n.id);layerPanel(editor);editor.handles.draw();};
+    b.onclick=()=>choose(n);
     swatches.append(b);
   }
   const heading=document.createElement('h4');
-  heading.textContent='色面 '+(layers.indexOf(active)+1)+'　'+active.loops.length+' 輪郭';
+  heading.textContent=(active.title??'色面 '+(layers.indexOf(active)+1))+'　'+active.loops.length+' 輪郭';
   panel.append(heading);
   const angle=document.createElement('output');
   angle.className='gn-angle';panel.append(angle);
+  // Mirror the actual node controls so the layer view and the graph share
+  // one parameter value and the same undo history.
+  for(const n of editor.graph.nodes){
+    const ramp=n.type==='slopeFill'&&n.inputs.geometry===active.id;
+    const coat=n.type==='blendLayers'&&n.inputs.b===active.id;
+    if(!ramp&&!coat)continue;
+    for(const [key,label] of (ramp?[['angle','傾き °'],['amount','グラデーション %']]:[['mode','合成方法'],['amount','合成濃度 %']])){
+      const source=editor.cards.get(n.id).querySelector('[data-field="'+key+'"] :is(input,select)');
+      if(!source)continue;
+      const row=document.createElement('label'),input=source.cloneNode(true);
+      row.className='gn-adjust';row.textContent=label;
+      input.id='gn-pass-'+n.id+'-'+key;input.value=source.value;
+      const change=()=>{source.value=input.value;source.dispatchEvent(new Event('input'));};
+      input.oninput=change;input.onchange=()=>{change();editor.commit();};
+      row.append(input);panel.append(row);
+    }
+  }
   for(const [key,f] of Object.entries(nodeTypes.pathLayer.fields)){
     const source=editor.cards.get(active.id).querySelector('[data-field="'+key+'"] input');
     const row=document.createElement('label');
