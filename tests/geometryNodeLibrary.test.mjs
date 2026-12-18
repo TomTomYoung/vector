@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNode as N,nodeTypes,parseGraph,evaluateNode,evaluateGraph,exampleGraph} from '../src/model/geometryNodes.js';
+import {extraExamples} from '../src/model/nodes/examples.js';
+import {searchLibrary,categories} from '../src/ui/nodeLibrary.js';
+
+function fixture(type,values={},sources={}){
+  const a=N('rectangle','a',0,0,{x:400,y:300,w:160,h:115});
+  const b=N('rectangle','b',0,0,{x:450,y:350,w:150,h:90});
+  const ps=N('circlePoints','ps',0,0,{count:12,radius:68});
+  const spec=nodeTypes[type],inputs={};
+  for(const [key,f] of Object.entries(spec.fields)){
+    if(f.kind==='geometry')inputs[key]=key==='b'?'b':'a';
+    if(f.kind==='points')inputs[key]='ps';
+  }
+  const n=N(type,'target',0,0,values,{...inputs,...sources});
+  if(type==='snapshot')n.shapes=[{points:[{x:0,y:0},{x:1,y:1}],closed:false,stroke:'#121212',width:2,fill:'none',opacity:1}];
+  const nodes=[a,b,ps,n];
+  if(type!=='output')nodes.push(N('output','end',0,0,{},{geometry:spec.output==='geometry'?n.id:'a'}));
+  return {version:1,nodes};
+}
+const value=(type,values)=>evaluateNode(fixture(type,values),'target');
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' ≠ '+b);
+
+for(const [type,s] of Object.entries(nodeTypes)){
+  test('Node library • '+type+' evaluates and round-trips with typed inputs',()=>{
+    const graph=fixture(type),saved=JSON.stringify(graph);
+    const result=evaluateNode(graph,'target');
+    if(s.output==='number')assert.ok(Number.isFinite(result));
+    else assert.ok(result.length>0);
+    if(s.output==='geometry'||!s.output)assert.deepEqual(evaluateGraph(graph).shapes,result);
+    assert.deepEqual(evaluateNode(parseGraph(saved),'target'),result);
+    assert.equal(JSON.stringify(graph),saved);
+  });
+}
+
+test('Every example reopens with the same contours at a nonzero page origin',()=>{
+  const expected={flower:18,mesh:85,stars:30,seeds:180,glass:50,wave:22,wheels:2,threads:79,tunnel:28,daisies:56,gauges:21};
+  for(const name of ['flower','mesh','stars',...Object.keys(extraExamples)]){
+    const g=exampleGraph(name,{x:-220,y:100,width:800,height:600});
+    const {shapes}=evaluateGraph(g);
+    assert.equal(shapes.length,expected[name],name);
+    assert.deepEqual(evaluateGraph(parseGraph(JSON.stringify(g))).shapes,shapes);
+  }
+});
+
+test('Line length drives a clamped point count and a copy for each point',()=>{
+  const g=exampleGraph('gauges');
+  const line=g.nodes.find(n=>n.id==='guide');
+  line.values.x2=line.values.x1+140;
+  const {results,shapes}=evaluateGraph(g);
+  assert.equal(results.get('measure'),140);
+  assert.equal(results.get('ticks').length,7);
+  assert.equal(shapes.length,8);
+  line.values.x2=line.values.x1+1;
+  assert.equal(evaluateGraph(g).shapes.length,3);
+});
+
+test('Boolean fill honors holes and set operations, outline has two rings',()=>{
+  for(const [operation,expected] of Object.entries({union:18400,intersection:1200,difference:17200,xor:17200})){
+    const g=fixture('boolean',{operation});
+    Object.assign(g.nodes[1].values,{x:400,y:300,w:40,h:30});
+    g.nodes.push(N('area','measure',0,0,{},{geometry:'target'}));
+    close(evaluateNode(g,'measure'),expected);
+    if(operation==='difference'){
+      g.nodes[3].type='booleanOutline';
+      const shapes=evaluateGraph(g).shapes;
+      assert.equal(shapes.length,2);
+      assert.ok(shapes.every(s=>s.closed&&s.fill==='none'));
+    }
+  }
+});
+
+test('Rounded boxes, arcs, cubic endpoints, and reflected axes preserve coordinates',()=>{
+  const [circle]=value('roundRect',{w:120,h:120,corner:100,n:8});
+  assert.equal(circle.points.length,32);
+  for(const p of circle.points)close(Math.hypot(p.x-400,p.y-300),60);
+  const [arc]=value('arc',{start:0,sweep:-90,radius:20,steps:24});
+  assert.equal(arc.points.length,25);
+  close(arc.points.at(-1).y,280);
+  assert.equal(arc.closed,false);
+  const [curve]=value('cubic',{x1:13,y1:10,x4:29,y4:45});
+  assert.deepEqual(curve.points[0],{x:13,y:10});
+  assert.deepEqual(curve.points.at(-1),{x:29,y:45});
+  const [original,mirror]=value('mirror',{x:0,angle:90});
+  for(const [i,p] of original.points.entries()){
+    close(mirror.points[i].x,-p.x);close(mirror.points[i].y,p.y);
+  }
+});
+
+test('Measurements and branching can be evaluated off the output path',()=>{
+  close(value('area'),18400);close(value('pathLength'),550);
+  close(value('trig',{fn:'sin',angle:30}),.5);
+  close(value('mapRange',{from:20,to:0,value:5,a:0,b:100}),75);
+  assert.equal(value('remainder',{value:-4,divisor:3}),2);
+  const g=fixture('switchGeometry',{},{condition:'test'});
+  const branch=N('compare','test',0,0,{a:4,b:3,op:'lt'});
+  g.nodes.push(branch);
+  assert.deepEqual(evaluateGraph(g).shapes,evaluateNode(g,'b'));
+  branch.values.a=2;
+  assert.deepEqual(evaluateGraph(g).shapes,evaluateNode(g,'a'));
+  assert.throws(()=>evaluateNode(g,'missing'));
+});
+
+test('Seeds reproduce point sets, and sampling stays within the input',()=>{
+  for(const kind of ['randomRect','randomDisk','scatterInside','shufflePoints']){
+    assert.deepEqual(value(kind,{seed:0}),value(kind,{seed:0}));
+    assert.notDeepEqual(value(kind,{seed:0}),value(kind,{seed:1}));
+  }
+  for(const p of value('scatterInside',{count:100})){
+    assert.ok(Math.abs(p.x-400)<=80&&Math.abs(p.y-300)<=57.5);
+  }
+  for(const p of value('randomDisk',{radius:45}))assert.ok(Math.hypot(p.x-400,p.y-300)<=45);
+});
+
+test('Degenerate inputs and over-budget geometry report the failing node',()=>{
+  for(const [type,settings] of [
+    ['trig',{angle:90,fn:'tan'}],['mapRange',{from:2,to:2}],['pow',{value:-1,exponent:.5}],
+    ['remainder',{divisor:0}],['coordinate',{i:13}],['gear',{depth:130}],
+    ['gridArray',{cols:64,rows:64}],['dash',{dash:.01,gap:.01}],['chords',{step:12}]
+  ])assert.throws(()=>value(type,settings),e=>e.nodeId==='target',type);
+  const g=fixture('voronoi');g.nodes[2].values.count=161;
+  assert.throws(()=>evaluateGraph(g),e=>e.nodeId==='target');
+});
+
+test('Library search handles kana, multiple terms, typed ports, aliases and selection',()=>{
+  const ids=opts=>searchLibrary(opts).map(item=>item.type);
+  assert.equal(new Set(ids({snapshot:true})).size,Object.keys(nodeTypes).length-1);
+  assert.equal(ids({}).includes('snapshot'),false);
+  assert.ok(ids({query:'ぼろのい'}).includes('voronoi'));
+  assert.deepEqual(ids({query:'ＳＵＮＦＬＯＷＥＲ 黄金角'}),['sunflower']);
+  assert.ok(ids({query:'ブーリアン 差'}).includes('boolean'));
+  for(const category of categories)assert.ok(ids({category,snapshot:true}).length);
+  for(const kind of ['number','geometry','points']){
+    assert.deepEqual(ids({socket:{key:'input',kind}}),ids({kind}));
+    const targets=ids({socket:{kind}});
+    assert.ok(targets.length);
+    for(const id of targets)assert.ok(Object.values(nodeTypes[id].fields).some(f=>f.kind===kind));
+  }
+});
