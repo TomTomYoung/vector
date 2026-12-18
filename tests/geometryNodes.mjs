@@ -95,4 +95,56 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     try{action('apply');assert(!output()&&q('#geometry-nodes').open,'locked on apply');}
     finally{layer.locked=false;action('cancel');}
   });
+  function preset(name){
+    const el=q('#gn-examples');
+    el.value=name;el.dispatchEvent(new w.Event('change'));
+  }
+  await check('Node library filters by kind, category, search terms and compatible ports',async()=>{
+    await start();click('#nodes-btn');action('add');
+    const search=q('.gn-picker input'),group=q('.gn-category');
+    search.value='ぼろのい';search.dispatchEvent(new w.Event('input'));
+    assert(q('[data-add=voronoi]')&&q('.gn-match').textContent==='1 件','kana');
+    click('[data-filter=points]');
+    assert(!q('[data-add=voronoi]')&&q('.gn-match').textContent==='0 件','type');
+    search.value='';search.dispatchEvent(new w.Event('input'));
+    group.value='計測';group.dispatchEvent(new w.Event('change'));
+    click('[data-filter=number]');
+    assert(q('[data-add=pathLength]')&&!q('[data-add=pi]'),'category');
+    action('add');click('[data-id=ring] [data-input=count]');action('add');
+    assert(!q('.gn-context').hidden&&q('[data-add=value]')&&!q('[data-add=line]'),'input filter');
+    click('[data-add=value]');
+    assert(paths()===12,'number inserted');
+    action('undo');assert(!q('[data-type=value]')&&paths()===18,'single undo');
+    action('cancel');
+  });
+  await check('Inserting a modifier into the last wire is one undo step and reopens from SVG',async()=>{
+    await start();click('#nodes-btn');preset('seeds');
+    assert(paths()===180,'seeds');
+    click('[data-id=color] [data-output]');action('add');
+    assert(q('[data-add=rotateSeries]')&&!q('[data-add=ellipse]'),'output filter');
+    click('[data-add=rotateSeries]');
+    assert(q('[data-type=rotateSeries] [data-input=geometry].connected')&&paths()===180,'auto link');
+    action('undo');assert(!q('[data-type=rotateSeries]')&&paths()===180,'single undo');
+    action('redo');action('apply');await tick();
+    const saved=graph().nodes,added=saved.find(n=>n.type==='rotateSeries');
+    assert(added.inputs.geometry==='color'&&saved.find(n=>n.id==='end').inputs.geometry===added.id,'wire');
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    assert(paths()===180&&q('[data-type=rotateSeries]'),'reopen');
+    action('cancel');
+  });
+  await check('Example switching updates geometry and selected numeric results',async()=>{
+    await start();click('#nodes-btn');
+    for(const [id,count] of Object.entries({glass:50,wave:22,wheels:2,threads:79,tunnel:28,daisies:56})){
+      preset(id);assert(paths()===count&&!q('[data-do=apply]').disabled,id);
+    }
+    preset('gauges');click('[data-id=measure] .gn-handle');
+    const readout=q('.gn-result');
+    assert(!readout.hidden&&readout.textContent.includes('総延長'),'measurement');
+    edit('guide-x2',Number(q('#gn-val-guide-x1').value)+140);
+    assert(paths()===8&&readout.textContent.includes('140'),'live length');
+    action('add');click('[data-add=pi]');
+    assert(!readout.hidden&&readout.textContent.includes('3.14159'),'unconnected value');
+    action('cancel');
+  });
 }

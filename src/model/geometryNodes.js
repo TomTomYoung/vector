@@ -3,89 +3,17 @@
 import {convexHull, triangulatePolygon, intersectConvexPolygons} from './polygons.js';
 import {delaunayTriangles} from './mesh.js';
 
-export const graphLimits = {nodes:64, shapes:1024, vertices:32768, work:180000, bytes:512000};
-export const typeNames = {geometry:'図形', points:'点群', number:'数値'};
-const number=(label,value,min=-1e5,max=1e5,integer=false)=>({kind:'number',label,value,min,max,integer});
-const positive=(label,value)=>number(label,value,0.001);
-const count=(label,value,max=256,min=1)=>number(label,value,min,max,true);
-const port=(label,kind='geometry')=>({kind,label});
-const color=(label,value)=>({kind:'color',label,value});
-const center={x:number('中心 X',400),y:number('中心 Y',300)};
-const angle=number('角度 °',0), radius=positive('半径',110);
-const geometry=port('図形'),points=port('点群','points');
-const pair={a:port('図形 A'),b:port('図形 B')};
-const xy={dx:number('移動 X',40),dy:number('移動 Y',0)};
-const choices=(label,options,value)=>({kind:'choice',label,options,value});
-const deg=Math.PI/180;
-const sequence=(size,fn)=>Array.from({length:size},(_,i)=>fn(i));
-const pt=(x,y)=>({x,y});
-const shape=(points,closed=true)=>({points,closed,stroke:'#126a80',width:2,fill:closed?'#41bfc1':'none',opacity:0.24});
-const ring=({x,y,radius,count,angle})=>sequence(count,i=>{
-  const a=angle*deg+i*2*Math.PI/count;
-  return {x:x+radius*Math.cos(a),y:y+radius*Math.sin(a),angle:a};
-});
-function assert(ok,message){if(!ok)throw new Error(message);}
-function bounds(list){
-  let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
-  for(const item of list)for(const p of item.points){
-    l=Math.min(l,p.x);r=Math.max(r,p.x);t=Math.min(t,p.y);b=Math.max(b,p.y);
-  }
-  return {x:(l+r)/2,y:(t+b)/2};
-}
-function mapGeometry(list,fn){
-  return list.map(s=>({...s,points:s.points.map(fn)}));
-}
-function place(list,origin,target,a,sx=1,sy=sx){
-  const c=Math.cos(a),s=Math.sin(a);
-  return mapGeometry(list,p=>{
-    const x=(p.x-origin.x)*sx,y=(p.y-origin.y)*sy;
-    return pt(target.x+c*x-s*y,target.y+s*x+c*y);
-  });
-}
-function size(list){return list.reduce((total,item)=>total+item.points.length,0);}
-function copies(list,n,fn){
-  assert(list.length*n<=graphLimits.shapes&&size(list)*n<=graphLimits.vertices,'複製が多すぎます。個数か分割数を減らしてください。');
-  const center=bounds(list);
-  return sequence(n,i=>fn(center,i)).flat();
-}
-function polygon(list){
-  assert(list.length===1&&list[0].closed&&list[0].points.length<=128,'128頂点以下の閉じた輪郭を1つ接続してください。');
-  return list[0].points;
-}
-function resample(line,count){
-  const segments=[];
-  let length=0;
-  for(let i=0;i<line.points.length-(line.closed?0:1);i++){
-    const a=line.points[i],b=line.points[(i+1)%line.points.length];
-    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-    if(!d)continue;
-    segments.push({a,dx,dy,d,start:length});length+=d;
-  }
-  assert(length>0,'長さのある輪郭を接続してください。');
-  let index=0;
-  return sequence(count,i=>{
-    const distance=length*i/(line.closed?count:count-1);
-    while(index+1<segments.length&&segments[index+1].start<=distance)index++;
-    const {a,dx,dy,d,start}=segments[index],k=(distance-start)/d;
-    return {x:a.x+k*dx,y:a.y+k*dy,angle:Math.atan2(dy,dx)};
-  });
-}
-function jitter({points,range,seed}){
-  let state=seed;
-  const offset=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return (state/2147483648-1)*range;};
-  return points.map(p=>({...p,x:p.x+offset(),y:p.y+offset()}));
-}
-function triangles(cells){
-  assert(cells?.length,'三角形を作れません。点の位置や輪郭を確認してください。');
-  return cells.map(cell=>({...shape(cell),fill:'none'}));
-}
-function node(category,label,output,fields,run,help){
-  return {category,label,output,fields,run,help};
-}
-const source=(label,fields,run,help)=>node('図形を作る',label,'geometry',fields,run,help);
-const process=(label,fields,run,help)=>node('図形を加工',label,'geometry',fields,run,help);
-const scatter=(label,fields,run,help)=>node('点を作る',label,'points',fields,run,help);
-const numeric=(label,fields,run,help)=>node('数値',label,'number',fields,run,help);
+import {
+  graphLimits,number,positive,count,color,center,angle,radius,geometry,points,pair,xy,choices,deg,
+  sequence,pt,shape,ring,assert,bounds,place,copies,polygon,resample,jitter,triangles,node,source,process,scatter,numeric
+} from './nodes/kit.js';
+export {graphLimits,typeNames} from './nodes/kit.js';
+import {generators} from './nodes/generators.js';
+import {pointNodes} from './nodes/points.js';
+import {modifiers} from './nodes/modifiers.js';
+import {regions} from './nodes/regions.js';
+import {buildExample} from './nodes/examples.js';
+import {parameters} from './nodes/parameters.js';
 
 export const nodeTypes={
   snapshot:source('選択図形',{},(_,n)=>n.shapes,'開いた時点の選択図形のコピーです。元の図形を変更しても保持されます。'),
@@ -138,6 +66,7 @@ export const nodeTypes={
     return {add:p.a+p.b,sub:p.a-p.b,mul:p.a*p.b,div:p.a/p.b}[p.op];
   }),
   length:numeric('点の数',{points},p=>p.points.length),
+  ...generators,...pointNodes,...modifiers,...regions,...parameters,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 
@@ -217,7 +146,7 @@ export function linkNodes(graph,source,destination,key){
   validateGraph(next);
   return next;
 }
-export function evaluateGraph(graph){
+function evaluateFrom(graph,id){
   const {nodes,output}=validateGraph(graph);
   const cache=new Map();
   let work=0;
@@ -246,7 +175,18 @@ export function evaluateGraph(graph){
       throw Object.assign(new Error(label+'　'+error.message),{nodeId:n.id});
     }
   }
-  return {shapes:evaluate(output),results:cache};
+  const start=id===undefined?output:nodes.get(id);
+  assert(start,'ノードを選択してください。');
+  return {value:evaluate(start),results:cache};
+}
+
+export function evaluateNode(graph,id){
+  return evaluateFrom(graph,id).value;
+}
+
+export function evaluateGraph(graph){
+  const {value,results}=evaluateFrom(graph);
+  return {shapes:value,results};
 }
 
 export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},shapes){
@@ -277,7 +217,7 @@ export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},
     add('transform','move',262,0,{dx:0},{geometry:'source'});
     add('output','end',524,75,{},{geometry:'move'});
   }else if(name==='empty')add('output','end',540,120);
-  else throw Error('未対応の作例です。');
+  else buildExample(name,add,x,y,r);
   const graph={version:1,nodes};
   validateGraph(graph);
   return graph;
