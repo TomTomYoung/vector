@@ -1,6 +1,7 @@
+import {mapContours as mapGeometry} from './contours.js';
 // Common typed sockets and bounded contour operations.
 export const graphLimits = {nodes:64, shapes:1024, vertices:32768, work:180000, bytes:512000};
-export const typeNames = {geometry:'図形', points:'点群', number:'数値', series:'数列'};
+export const typeNames = {geometry:'図形', points:'点群', number:'数値', series:'数列', portrait:'人物'};
 const number=(label,value,min=-1e5,max=1e5,integer=false)=>({kind:'number',label,value,min,max,integer});
 const positive=(label,value)=>number(label,value,0.001);
 const count=(label,value,max=256,min=1)=>number(label,value,min,max,true);
@@ -28,15 +29,12 @@ function bounds(list){
   }
   return {x:(l+r)/2,y:(t+b)/2};
 }
-function mapGeometry(list,fn){
-  return list.map(s=>({...s,points:s.points.map(fn)}));
-}
 function place(list,origin,target,a,sx=1,sy=sx){
   const c=Math.cos(a),s=Math.sin(a);
   return mapGeometry(list,p=>{
     const x=(p.x-origin.x)*sx,y=(p.y-origin.y)*sy;
     return pt(target.x+c*x-s*y,target.y+s*x+c*y);
-  });
+  },true);
 }
 function size(list){return list.reduce((total,item)=>total+item.points.length,0);}
 function copies(list,n,fn){

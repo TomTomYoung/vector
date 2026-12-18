@@ -190,4 +190,44 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     assert(q('[data-add=pointData]')&&q('[data-add=waveSeries]')&&!q('[data-add=seriesStats]'),'series filter');
     action('add');action('cancel');
   });
+  function adjust(id,value){
+    const input=q('#gn-adjust-'+id);
+    input.value=value;
+    for(const name of ['input','change'])input.dispatchEvent(new w.Event(name,{bubbles:true}));
+  }
+  await check('Portrait controls edit the real graph, switch views and undo the pose as a single step',async()=>{
+    await start();click('#nodes-btn');preset('portrait');
+    assert(q('.gn-stats').textContent==='963 図形'&&!q('.gn-portrait').hidden,'portrait example');
+    assert(doc.querySelectorAll('.gn-paper clipPath').length===5,'all eyes');
+    click('[data-view=side]');
+    assert(q('#gn-val-pose-view').value==='side'&&doc.querySelectorAll('.gn-paper clipPath').length===1,'profile');
+    adjust('eyes-opening','0');
+    assert(!q('.gn-paper clipPath')&&q('#gn-val-eyes-opening').value==='0','eyes closed');
+    action('undo');assert(q('.gn-paper clipPath')&&q('#gn-adjust-eyes-opening').value==='100','undo blink');
+    action('undo');assert(q('[data-view=sheet]').getAttribute('aria-pressed')==='true','undo view');
+    action('studio');assert(q('.gn-portrait').hidden&&q('[data-type=compose]'),'graph visible');
+    edit('face-smile',-4);action('studio');
+    assert(q('#gn-adjust-face-smile').value==='-4','two-way edit');
+    action('cancel');
+  });
+  await check('Portrait SVG keeps native curves, gradients, masks and editable node values after reopening',async()=>{
+    await start();click('#nodes-btn');preset('headTurn');
+    adjust('pose-hair','#8c441b');adjust('eyes-gaze','8');
+    action('apply');await tick();
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    const g=output();
+    assert(g.querySelectorAll(':scope > path').length===343&&!g.querySelector('image'),'vector output');
+    assert(g.querySelector('linearGradient')&&g.querySelector('radialGradient')&&g.querySelector('path[d*="C"]'),'paints');
+    assert(g.querySelectorAll('clipPath').length===2&&g.querySelector('[clip-path]'),'eye masks');
+    for(const el of g.querySelectorAll(':scope > path')){
+      for(const key of ['clip-path','fill']){
+        const ref=el.getAttribute(key);
+        if(ref?.startsWith('url(#'))assert(g.querySelector(ref.slice(4,-1)),'local '+ref);
+      }
+    }
+    w.selectTool.selectObject(g);w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    assert(q('#gn-adjust-pose-hair').value==='#8c441b'&&q('#gn-adjust-eyes-gaze').value==='8','saved values');
+    click('[data-view=side]');action('apply');await tick();
+    assert(output()===g&&g.querySelectorAll('clipPath').length===1,'in-place');
+  });
 }

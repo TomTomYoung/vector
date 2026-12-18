@@ -1,3 +1,4 @@
+import {vectorPath,maskOf} from '../model/nodes/contours.js';
 import {evaluateGraph, graphLimits, parseGraph} from '../model/geometryNodes.js';
 
 const ns='http://www.w3.org/2000/svg';
@@ -50,18 +51,51 @@ export function snapshotSelection(canvas,selection){
       width:parseFloat(style.strokeWidth)*Math.hypot(matrix.a,matrix.b),opacity:Number(style.fillOpacity)};
   });
 }
+let serial=0;
+function paintServer(defs,shade){
+  const radial=shade.type==='radial';
+  const g=document.createElementNS(ns,radial?'radialGradient':'linearGradient');
+  do{g.id='vector-shade-'+(++serial);}while(document.getElementById(g.id));
+  for(const key of radial?['cx','cy','r']:['x1','x2','y1','y2'])g.setAttribute(key,shade[key]);
+  for(const s of shade.stops){
+    const el=document.createElementNS(ns,'stop');
+    el.setAttribute('offset',s.at);el.setAttribute('stop-color',s.color);el.setAttribute('stop-opacity',s.alpha);
+    g.append(el);
+  }
+  defs.append(g);
+  return 'url(#'+g.id+')';
+}
+function pathData(points,closed){
+  return vectorPath(points)??'M'+points.map(p=>(+p.x.toFixed(6))+','+(+p.y.toFixed(6))).join('L')+(closed?'Z':'');
+}
 export function renderContours(shapes){
-  const group=document.createElementNS(ns,'g');
+  const group=document.createElementNS(ns,'g'),defs=document.createElementNS(ns,'defs'),paints=new Map(),clips=new Map();
   for(const s of shapes){
     const path=document.createElementNS(ns,'path');
-    path.setAttribute('d','M'+s.points.map(p=>(+p.x.toFixed(6))+','+(+p.y.toFixed(6))).join('L')+(s.closed?'Z':''));
+    path.setAttribute('d',pathData(s.points,s.closed));
+    const mask=maskOf(s.points);
+    if(mask){
+      if(!clips.has(mask)){
+        const clip=document.createElementNS(ns,'clipPath'),boundary=document.createElementNS(ns,'path');
+        do{clip.id='vector-cut-'+(++serial);}while(document.getElementById(clip.id));
+        boundary.setAttribute('d',pathData(mask,true));clip.append(boundary);defs.append(clip);
+        clips.set(mask,clip.id);
+      }
+      path.setAttribute('clip-path','url(#'+clips.get(mask)+')');
+    }
     path.setAttribute('stroke',s.stroke);
     path.setAttribute('stroke-width',s.width);
     path.setAttribute('stroke-linejoin','round');
-    path.setAttribute('fill',s.fill);
+    if(s.strokeOpacity!==undefined)path.setAttribute('stroke-opacity',s.strokeOpacity);
+    if(typeof s.fill==='object'){
+      const key=JSON.stringify(s.fill);
+      if(!paints.has(key))paints.set(key,paintServer(defs,s.fill));
+      path.setAttribute('fill',paints.get(key));
+    }else path.setAttribute('fill',s.fill);
     path.setAttribute('fill-opacity',s.opacity);
     group.append(path);
   }
+  if(defs.childElementCount)group.prepend(defs);
   return group;
 }
 export function editableLayer(target){

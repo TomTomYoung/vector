@@ -1,3 +1,4 @@
+import {portraitPanel} from './portraitPanel.js';
 import {extraExamples} from '../model/nodes/examples.js';
 import {categories,searchLibrary,describeLink} from './nodeLibrary.js';
 import {createNode,nodeTypes,typeNames,exampleGraph,validateGraph,evaluateGraph,evaluateNode,parseGraph,linkNodes,graphLimits} from '../model/geometryNodes.js';
@@ -109,17 +110,20 @@ const layout=`
           <button data-filter="points" data-kind="points">点群</button>
           <button data-filter="number" data-kind="number">数値</button>
           <button data-filter="series" data-kind="series">数列</button>
+          <button data-filter="portrait" data-kind="portrait">人物</button>
           <span class="gn-match" role="status"></span>
         </div>
         <div class="gn-list"></div>
       </div>
       <footer class="gn-footer">
-        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span>
+        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="portrait">人物</span>
         <span class="gn-guide" role="status"></span>
       </footer>
     </section>
+    <section class="gn-portrait" aria-label="人物の調整" hidden></section>
     <aside class="gn-side">
       <div class="gn-bar"><strong>プレビュー</strong><span class="gn-stats"></span>
+        <button data-do="studio" hidden>人物を調整</button>
         <button data-do="paper" aria-pressed="false" title="用紙内の位置と大きさを確認">用紙</button>
       </div>
       <output class="gn-result" hidden></output>
@@ -159,6 +163,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
+      ['人物作画',['portrait','headFront','headTurn','headSide']],
       ['数列と曲線',['pulse','bubbles','signal','tapes','weights']],
       ['幾何と模様',['lace','prism','butterfly','glass','wheels','wave','threads','tunnel']],
       ['フラクタルと点群',['crystal','fern','tree','labyrinth','net','seeds','daisies']],
@@ -193,11 +198,24 @@ class GeometryNodes {
     this.action('apply').textContent=this.target?'変更を適用':'図面に適用';
     this.pending=null;this.drag=null;this.zoom=1;this.tx=0;this.ty=0;
     this.action('paper').setAttribute('aria-pressed','false');
+    this.studio=this.graph.nodes.some(n=>n.type==='portrait');
+    this.find('.gn-portrait').replaceChildren();
     this.root.showModal();this.rebuild();this.fit();
     if(warning)this.notice('選択図形を読み込めません。'+warning);
-    this.board.focus({preventScroll:true});
+    if(!this.studio)this.board.focus({preventScroll:true});
   }
 
+  displayMode(){
+    const available=this.graph.nodes.some(n=>n.type==='portrait');
+    this.studio=available&&this.studio;
+    const toggle=this.action('studio');
+    toggle.hidden=!available;
+    toggle.textContent=this.studio?'ノード編集':'人物を調整';
+    toggle.setAttribute('aria-pressed',String(this.studio));
+    this.root.classList.toggle('gn-drawing',this.studio);
+    this.find('.gn-portrait').hidden=!this.studio;
+    if(this.studio)portraitPanel(this);
+  }
   get(id){return this.graph.nodes.find(n=>n.id===id);}
   id(){
     let i=1;while(this.get('n'+i))i++;
@@ -221,6 +239,7 @@ class GeometryNodes {
   history(step){
     if(!this.stack[this.cursor+step])return;
     this.cursor+=step;
+    if(!this.graph.nodes.some(n=>n.type==='portrait'))this.studio=true;
     this.graph=JSON.parse(this.stack[this.cursor]);
     this.rebuild();this.fit();
   }
@@ -298,6 +317,7 @@ class GeometryNodes {
       this.stage.append(card);this.cards.set(n.id,card);
       this.position(n);
     }
+    this.displayMode();
     this.select(this.get(this.selected)?this.selected:null,false);
     this.notice();this.refresh();this.edges();
     if(save)this.commit();
@@ -331,7 +351,7 @@ class GeometryNodes {
       this.preview.replaceChildren(renderContours(shapes));
       const paper=this.action('paper').getAttribute('aria-pressed')==='true';
       const box=paper?this.paper:this.preview.getBBox();
-      const pad=paper?0:Math.max(1,Math.max(box.width,box.height)*.09,...shapes.map(s=>s.width));
+      const pad=paper?0:Math.max(1,Math.max(box.width,box.height)*(this.studio ? .025 : .09),...shapes.map(s=>s.width));
       this.preview.setAttribute('viewBox',[box.x-pad,box.y-pad,box.width+2*pad,box.height+2*pad].join(' '));
       this.preview.classList.toggle('show-paper',paper);
       if(paper){
@@ -383,6 +403,7 @@ class GeometryNodes {
     this.action('actual').textContent=Math.round(this.zoom*100)+'%';
   }
   fit(){
+    if(this.studio)return;
     let x=Infinity,y=Infinity,r=-Infinity,b=-Infinity;
     for(const n of this.graph.nodes){
       const c=this.cards.get(n.id);
@@ -617,6 +638,8 @@ class GeometryNodes {
   }
   load(graph){
     this.graph=graph;this.selected=initialSelection(graph);
+    this.studio=graph.nodes.some(n=>n.type==='portrait');
+    this.find('.gn-portrait').replaceChildren();
     this.rebuild();this.fit();
   }
   async import(file){
@@ -659,13 +682,15 @@ class GeometryNodes {
     if(e.target.matches('input,select'))return;
     if((e.ctrlKey||e.metaKey)&&['z','y'].includes(key)){
       e.preventDefault();this.history(key==='y'||e.shiftKey?1:-1);
-    }else if(key==='backspace'||key==='delete'){
+    }else if(this.studio)return;
+    else if(key==='backspace'||key==='delete'){
       e.preventDefault();this.remove();
     }else if(e.shiftKey&&key==='a'){e.preventDefault();this.togglePicker(true);}
   }
   wireEvents(){
     const file=this.find('[type=file]');
     const actions={
+      studio:()=>{this.studio=!this.studio;this.clearLink();this.displayMode();this.refresh();this.fit();},
       undo:()=>this.history(-1),redo:()=>this.history(1),cancel:()=>this.root.close(),apply:()=>this.apply(),
       load:()=>file.click(),save:()=>this.save(),add:()=>this.togglePicker(this.picker.hidden),
       fit:()=>this.fit(),in:()=>this.zoomAt(this.zoom*1.2),out:()=>this.zoomAt(this.zoom/1.2),actual:()=>this.zoomAt(1),
