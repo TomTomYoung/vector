@@ -11,7 +11,8 @@ function fixture(type,values={},sources={}){
   const valuesNode=N('linspace','values',0,0,{first:.25,last:1,count:12});
   const spec=nodeTypes[type],inputs={};
   for(const [key,f] of Object.entries(spec.fields)){
-    if(f.kind==='geometry')inputs[key]=['筆圧と線色','線の解析'].includes(spec.category)?'line':key==='b'?'b':'a';
+    if(f.kind==='geometry')inputs[key]=['筆圧と線色','線の解析','線束と濃淡'].includes(spec.category)?'line':key==='b'?'b':'a';
+    if(f.kind==='mask')inputs[key]='mask';
     if(f.kind==='palette')inputs[key]='palette';
     if(f.kind==='colors')inputs[key]='colors';
     if(f.kind==='points')inputs[key]=key==='target'?'second':'ps';
@@ -24,6 +25,7 @@ function fixture(type,values={},sources={}){
   if(inputs.geometry==='line')nodes.push(N('line','line',0,0));
   if(inputs.palette||inputs.colors)nodes.push(N('palette3','palette',0,0));
   if(inputs.colors)nodes.push(N('rampColors','colors',0,0,{},{palette:'palette',series:'values'}));
+  if(inputs.mask)nodes.push(N('alphaMask','mask',0,0,{},{geometry:'b'}));
   if(inputs.pose)nodes.push(N('portrait','pose',0,0));
   if(inputs.target==='second')nodes.push(N('circlePoints','second',0,0,{count:12,radius:130,angle:15}));
   if(type!=='output')nodes.push(N('output','end',0,0,{},{geometry:spec.output==='geometry'?n.id:'a'}));
@@ -47,7 +49,7 @@ for(const [type,s] of Object.entries(nodeTypes)){
 test('Every example reopens with the same contours at a nonzero page origin',()=>{
   const expected={flower:18,mesh:85,stars:30,seeds:180,glass:50,wave:22,wheels:2,threads:79,tunnel:28,daisies:56,gauges:21,
     pulse:288,bubbles:374,signal:95,tapes:9,weights:10,lace:121,prism:24,butterfly:1000,crystal:243,fern:960,tree:511,labyrinth:255,net:159,
-    inkWave:1,inkEye:16,blueInk:263,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};
+    inkThreads:9,inkVeil:65,inkShine:109,inkWave:1,inkEye:16,blueInk:263,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};
   for(const name of ['flower','mesh','stars',...Object.keys(extraExamples)]){
     const g=exampleGraph(name,{x:-220,y:100,width:800,height:600});
     const {shapes}=evaluateGraph(g);
@@ -143,7 +145,7 @@ test('Library search handles kana, multiple terms, typed ports, aliases and sele
   assert.deepEqual(ids({query:'ＳＵＮＦＬＯＷＥＲ 黄金角'}),['sunflower']);
   assert.ok(ids({query:'ブーリアン 差'}).includes('boolean'));
   for(const category of categories)assert.ok(ids({category,snapshot:true}).length);
-  for(const kind of ['number','geometry','points','series','portrait','color','colors','palette']){
+  for(const kind of ['number','geometry','points','series','portrait','color','colors','palette','mask']){
     assert.deepEqual(ids({socket:{key:'input',kind}}),ids({kind}));
     const targets=ids({socket:{kind}});
     assert.ok(targets.length);

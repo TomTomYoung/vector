@@ -330,3 +330,10 @@
   #geometry-nodes .gn-footer { gap:2px 8px; }
   .gn-source .gn-swatch { width:52px; }
 }
+
+#geometry-nodes [data-kind=mask] { --port:#505c71; --wash:#e6eaf2; }
+.gn-swatch { background-size:100% 100%,10px 10px; }
+#geometry-nodes .gn-footer { gap:5px 10px; }
+@media (max-width:760px) {
+  #geometry-nodes .gn-footer { gap:2px 7px; }
+}
