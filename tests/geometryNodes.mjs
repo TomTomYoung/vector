@@ -462,6 +462,23 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     assert(n('look').values.value===-6&&n('amber').values.ink==='#24aea7','controls saved');
     assert(n('irises').inputs.middle==='amber'&&n('gaze').inputs.dx==='look','wires saved');
   });
+  await check('Alchan trace and Evening stay distinct, with tone controls and nested curves in the exported SVG',async()=>{
+    await start();click('#nodes-btn');
+    const option=id=>q('#gn-examples option[value="'+id+'"]').textContent;
+    assert(option('portrait2').includes('夕風')&&option('portrait2v2').includes('アルちゃん'),'versions');
+    preset('portrait2');assert(q('#gn-val-red-ink'),'v1 scarf');
+    preset('portrait2v2');assert(!q('#gn-val-red-ink')&&q('#gn-val-screen-value'),'v2 hatching');
+    edit('screen-value',0);action('undo');assert(q('#gn-val-screen-value').value==='26','restore hatching');
+    action('redo');edit('look-value',-5);
+    click('[data-id=hairGroup] .gn-open');click('[data-id=toneGroup] .gn-open');
+    assert(!q('[data-id=toneAreas]').hidden,'hatching contours');
+    action('apply');await tick();
+    const saved=w.DrawingDocument.serialize();w.DrawingDocument.open(saved);
+    const n=id=>graph().nodes.find(n=>n.id===id);
+    assert(!output().querySelector('image')&&output().querySelector('mask'),'plain SVG with eyelid mask');
+    assert(n('screen').values.value===0&&n('look').values.value===-5,'restored edits');
+    assert(n('cap').strokes.length&&n('filaments').inputs.light==='sun','editable curves and light');
+  });
   await check('One light drives both ink and surface, while pressure stays independently editable',async()=>{
     await start();click('#nodes-btn');preset('relitPortrait');
     const paths=()=>[...doc.querySelectorAll('.gn-paper path')].map(p=>p.getAttribute('d')).join('');
