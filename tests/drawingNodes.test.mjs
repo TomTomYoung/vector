@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {exampleGraph,evaluateGraph,evaluateNode,createNode,parseGraph,graphLimits} from '../src/model/geometryNodes.js';
-import {maskOf,vectorPath,ringsOf} from '../src/model/nodes/contours.js';
+import {maskOf,vectorPath,ringsOf,wrappers} from '../src/model/nodes/contours.js';
 import {principalAngle} from '../src/model/nodes/drawing.js';
 import {layerGraph} from '../src/model/nodes/layerGraph.js';
 import {traceImage} from '../src/model/nodes/trace.js';
@@ -50,6 +50,40 @@ test('Evening portrait is self-contained, with a shared light, masked gaze and l
   }
   assert.deepEqual(after.get('whites'),before.get('whites'));
   assert.equal(node('pupilWindow').inputs.mask,'eyeMask');
+});
+test('Portrait 2 v2 keeps its square tracing frame, independent shapes and editable lighting and tones',()=>{
+  const make=(x,y,width,height)=>exampleGraph('portrait2v2',{x,y,width,height});
+  const raw=make(0,0,366,366);
+  const graph=parseGraph(JSON.stringify(raw));
+  const node=id=>graph.nodes.find(n=>n.id===id);
+  const allowed=new Set(['sunLight','palette3','solidColor','value','hatch','layerStrength','penPaths',
+    'shadedFill','compose','join','fitSurface','shadeSurface','litStroke','glow','clipInside','strokeProfile',
+    'transform','alphaMask','applyMask','paletteFill','colorWash','output']);
+  assert.ok(graph.nodes.every(n=>allowed.has(n.type)));
+  assert.ok(!JSON.stringify(raw).includes('data:'));
+  const before=evaluateGraph(graph).results;
+  assert.equal(before.size,graph.nodes.length);
+  assert.deepEqual(node('cap').strokes[0].slice(0,2),[220,28]);
+  assert.deepEqual(node('pupils').strokes.map(p=>p.slice(0,2)),[[130.2,202],[224.4,222]]);
+  for(const frame of [make(-83,20,898,732),make(0,-63,732,898)]){
+    for(const n of frame.nodes.filter(n=>n.strokes)){
+      const expected=node(n.id).strokes.map(path=>path.map((v,i)=>2*v+(i%2?20:0)));
+      // Both frames round controls to five decimals after scaling.
+      assert.deepEqual(n.strokes.map(p=>p.length),expected.map(p=>p.length));
+      n.strokes.forEach((p,j)=>p.forEach((v,i)=>assert.ok(Math.abs(v-expected[j][i])<1.51e-5,n.id)));
+    }
+  }
+  node('screen').values.value=0;
+  node('sun').values.azimuth=-150;
+  node('look').values.value=4;
+  const after=evaluateGraph(graph).results;
+  for(const id of ['hairTone','neckTone','fabricTone']){
+    assert.equal(before.get(id)[0][wrappers][0].opacity,.26,id);
+    assert.equal(after.get(id)[0][wrappers][0].opacity,0,id);
+  }
+  for(const id of ['shine','filaments','round','jaw'])assert.notDeepEqual(after.get(id),before.get(id),id);
+  for(const id of ['white','cap','face','smile'])assert.deepEqual(after.get(id),before.get(id),id);
+  for(const i of [0,1])assert.equal(after.get('gaze')[i].points[0].x,before.get('gaze')[i].points[0].x+4);
 });
 test('Paired cubic curves remain exact and clipping does not modify the unclipped branch',()=>{
   const g=exampleGraph('irisStudy');
