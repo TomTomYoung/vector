@@ -125,6 +125,13 @@ export function handles(editor){
     const m=svg.getScreenCTM(),scale=Math.hypot(m.a,m.b)||1;
     const guide=document.createElementNS(ns,isLayer?'polygon':'polyline');
     guide.setAttribute('points',points.map(p=>p.x+','+p.y).join(' '));overlay.append(guide);
+    // A curve can be a guide only, e.g. a highlight across several shapes.
+    // Display its true centerline in edit mode, even when no ink is output.
+    if(!isLayer&&(pen||n.type==='cubic')){
+      const path=document.createElementNS(ns,'path');
+      path.setAttribute('d',points.map(({x,y},i)=>(i===0?'M':i%3===1?'C':' ')+x+' '+y).join(' '));
+      overlay.append(path);
+    }
     let last=null;
     points.forEach(({x,y},i)=>{
       if(!isLayer&&!pen&&keys[i].some(k=>k&&n.inputs[k]))return;

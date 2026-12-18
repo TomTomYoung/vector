@@ -193,6 +193,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
+      ['交差と距離場',['crossWeave','curveLight','flowRibbon','tideMap','lineEclipse']],
       ['線束とレイヤー',['inkThreads','inkVeil','inkShine']],
       ['筆圧と配色',['inkWave','inkEye']],
       ['汎用ノードで描く',['blueInk','irisStudy','silkStudy']],

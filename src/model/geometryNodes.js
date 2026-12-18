@@ -1,3 +1,6 @@
+import {crossingNodes} from './nodes/crossings.js';
+import {joinNodes} from './nodes/joins.js';
+import {fieldNodes} from './nodes/curveFields.js';
 import {textureNodes} from './nodes/strokeTexture.js';
 import {layerNodes,checkLayers} from './nodes/layers.js';
 import {colorNodes,gradientNodes} from './nodes/colors.js';
@@ -85,6 +88,7 @@ export const nodeTypes={
   length:numeric('点の数',{points},p=>p.points.length),
   ...generators,...pointNodes,...modifiers,...regions,...parameters,...constructionNodes,...fractals,...formulas,...seriesNodes,...fields,
   ...distributions,...effects,...drawingNodes,...illustration,...lineNodes,...colorNodes,...textureNodes,...gradientNodes,...layerNodes,
+  ...crossingNodes,...joinNodes,...fieldNodes,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 
@@ -212,7 +216,14 @@ function evaluateFrom(graph,id){
         assert(result.length&&result.length<=graphLimits.vertices&&result.every(validPoint),'点群の範囲か個数を確認してください。');
         work+=result.length;
       }else{
-        work+=checkShapes(result);
+        // A moving foreground may hide an entire branch. Its siblings must
+        // still render, but the final output cannot be an empty document.
+        const emptyBranch=output==='geometry'&&Array.isArray(result)&&!result.length&&
+          (n.type==='occludeLine'||n.type==='cutCrossings'||Object.values(args).some(v=>Array.isArray(v)&&!v.length));
+        if(!emptyBranch){
+          if(!output&&Array.isArray(result)&&!result.length)throw Error('表示する線がありません。遮蔽の範囲やすき間を確認してください。');
+          work+=checkShapes(result);
+        }
         checkLayers(result);
         if(n.type==='pathLayer')compound=true;
       }
