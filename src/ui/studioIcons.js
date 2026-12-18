@@ -1,5 +1,6 @@
 // Shared 24-unit line icons. Keep the controls' text and accessible names independent.
 const paths = {
+  nodes: 'M2 3h7v6H2zM2 15h7v6H2zM15 9h7v6h-7zM9 6c4 0 2 6 6 6M9 18c4 0 2-6 6-6',
   select: 'M5 3l15 10-8 1-4 7Z',
   line: 'M6 18 18 6M3 17h4v4H3zM17 3h4v4h-4z',
   rectangle: 'M3 5H21V19H3Z',

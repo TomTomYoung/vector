@@ -4591,6 +4591,9 @@ const {checkGeometryExtensions}=await import('./geometryExtensions.mjs');
 await checkGeometryExtensions({check,assert,w,doc,canvas,fixture,tick,paint,pointer,localScreen,createWorkbench,
   addEditableSpline,branchSimplificationInput,splineAction,splineField});
 
+const {checkGeometryNodes}=await import('./geometryNodes.mjs');
+await checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick,paint});
+
 result.textContent = reports.join("\n");
 result.dataset.status = reports.some(r => r.startsWith("FAIL")) ? "failed" : "passed";
 </script>
