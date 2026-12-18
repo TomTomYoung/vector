@@ -6,6 +6,11 @@ function normalize(s){
   return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 }
 const aliases={
+  solidColor:'色定数 基準色 共有 パレット',palette3:'パレット 配色',rampColor:'色 補間',rampColors:'色列 数列 カラーランプ',
+  blendColor:'混色 ブレンド 合成',adjustColor:'HSV 補色 色相回転',colorChannel:'RGB HSV 分解',colorDistance:'色差',
+  pressure:'筆圧 入り 抜き 太さ 線幅',variableStroke:'筆圧 太さ 線幅 可変幅',sideStroke:'筆圧 非対称 線幅',
+  colorStroke:'筆圧 線幅 線内グラデーション',shiftLine:'線 変位 うねり',lineAngle:'接線 法線 方向',
+
   portrait:'人物 キャラ 顔 正面 横顔 三面図 3方向',face:'顔 表情 口 鼻 顎',eyes:'眼 瞳 虹彩 アニメ',hairLock:'前髪 ヘア 毛流れ',
   bangs:'ヘア 毛束 ハイライト',costume:'衣装 服',glow:'光彩 グロー',shadedFill:'色 陰影 放射 線形 グラデーション',
   nurbs:'ナーブス 有理Bスプライン 重み',bSpline:'Bスプライン',controlBezier:'ベジエ 制御点',catmullRom:'スプライン カトマルロム',
@@ -29,7 +34,7 @@ const aliases={
 const catalogue=Object.entries(nodeTypes).filter(([,s])=>s.output).map(([type,spec])=>{
   const terms=[type,spec.label,spec.category,aliases[type]??''];
   for(const field of Object.values(spec.fields)){
-    if(field.kind==='series')terms.push('数列');
+    if(['series','palette','colors'].includes(field.kind))terms.push(typeNames[field.kind]);
     if(field.options)terms.push(...Object.values(field.options));
   }
   return {type,spec,index:normalize(terms.join(' '))};

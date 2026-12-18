@@ -54,6 +54,17 @@ function initialSelection(graph){
   return graph.nodes.find(n=>nodeTypes[n.type].output==='series')?.id??
     graph.nodes.find(n=>n.type==='circlePoints')?.id??graph.nodes[0].id;
 }
+const chromatic=kind=>['color','colors','palette'].includes(kind);
+function colorPreview(element,kind,value,compact=false){
+  const stops=kind==='palette'?value.map(s=>s.color+' '+s.at*100+'%'):kind==='color'?[value]:
+    Array.from({length:Math.min(48,value.length)},(_,i)=>value[Math.round((value.length-1)*i/Math.max(1,Math.min(48,value.length)-1))]);
+  const swatch=node('span',kind==='color'?'gn-swatch gn-solid':'gn-swatch');
+  swatch.style.background=stops.length===1?stops[0]:'linear-gradient(to right,'+stops.join(',')+')';
+  const summary=kind==='color'?value:kind==='palette'?value.map(s=>s.color).join(' · '):value.length+' 色';
+  element.title=summary;
+  if(!compact||kind==='color')element.append(document.createTextNode(summary));
+  element.append(swatch);
+}
 function previewSeries(status,label,values){
   const n=values.length;
   const lo=values.reduce((a,b)=>Math.min(a,b)),hi=values.reduce((a,b)=>Math.max(a,b));
@@ -118,13 +129,16 @@ const layout=`
           <button data-filter="points" data-kind="points">点群</button>
           <button data-filter="number" data-kind="number">数値</button>
           <button data-filter="series" data-kind="series">数列</button>
+          <button data-filter="color" data-kind="color">色</button>
+          <button data-filter="palette" data-kind="palette">パレット</button>
+          <button data-filter="colors" data-kind="colors">色列</button>
           <button data-filter="portrait" data-kind="portrait">人物</button>
           <span class="gn-match" role="status"></span>
         </div>
         <div class="gn-list"></div>
       </div>
       <footer class="gn-footer">
-        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="portrait">人物</span>
+        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="color">色</span><span data-kind="palette">パレット</span><span data-kind="colors">色列</span><span data-kind="portrait">人物</span>
         <span class="gn-guide" role="status"></span>
       </footer>
     </section>
@@ -176,6 +190,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
+      ['筆圧と配色',['inkWave','inkEye']],
       ['汎用ノードで描く',['blueInk','irisStudy','silkStudy']],
       ['数列と曲線',['pulse','bubbles','signal','tapes','weights']],
       ['幾何と模様',['lace','prism','butterfly','glass','wheels','wave','threads','tunnel']],
@@ -375,13 +390,15 @@ class GeometryNodes {
     const status=this.find('.gn-result'),selected=this.get(this.selected);
     status.hidden=true;status.title='';
     const kind=selected&&nodeTypes[selected.type].output;
-    if(kind!=='number'&&kind!=='series')return;
+    if(kind!=='number'&&kind!=='series'&&!chromatic(kind))return;
     status.dataset.kind=kind;
     const label=nodeTypes[selected.type].label;
     try{
       if(this.find('.gn-card :invalid'))return;
       const v=results?.get(selected.id)??evaluateNode(this.graph,selected.id);
-      if(kind==='series')previewSeries(status,label,v);
+      if(chromatic(kind)){
+        status.textContent=label+'　';colorPreview(status,kind,v);
+      }else if(kind==='series')previewSeries(status,label,v);
       else status.textContent=label+' ＝ '+Number(v.toPrecision(10));
     }catch(e){status.textContent=e.message;}
     status.hidden=false;
@@ -427,7 +444,11 @@ class GeometryNodes {
         card.classList.toggle('gn-unused',!results.has(n.id));
         for(const [key,source] of Object.entries(n.inputs)){
           const value=results.get(source),info=nodeTypes[this.get(source).type];
-          if(info.output==='series'||info.output==='number'){
+          if(chromatic(info.output)){
+            const el=card.querySelector('[data-field="'+key+'"] .gn-source');
+            el.textContent=value===undefined?info.label:'';
+            if(value!==undefined)colorPreview(el,info.output,value,true);
+          }else if(info.output==='series'||info.output==='number'){
             const el=card.querySelector('[data-field="'+key+'"] .gn-source');
             el.title=info.label;
             el.textContent=value===undefined?info.label:info.output==='series'?value.length+' 個':+value.toPrecision(7);
