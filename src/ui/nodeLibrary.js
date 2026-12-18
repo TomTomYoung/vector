@@ -9,7 +9,11 @@ const aliases={
   lightAlong:'ライティング 拡散光 線幅 陰影',glintAlong:'ハイライト 反射',edgeAlong:'光源 方向 法線',
   pressureMod:'筆圧 乗算 補間',litStroke:'ライティング 輪郭線 色トレス 筆圧',relightStroke:'画像 抽出 左右幅 光源 筆圧',
   slopeFill:'着色 直線 グラデーション 下地',recoverMultiply:'陰影 下塗り 推定',recoverScreen:'光沢 下塗り 推定',
-  twoLink:'IK ボーン 骨 関節 曲げる 姿勢 腕 脚 ひじ ひざ',
+  frame3D:'座標軸 3D 空間',local3D:'子 親子 相対 座標系 ボーン 3D',joint3D:'3D IK 関節 骨格 肘 膝',
+  orbitCamera:'視点 透視 平行 3D 周回',project3D:'3D 遠近法',viewData:'方位 解像度 奥行き',
+  pinView:'部品 配置 ビルボード',spanView:'ボーン 接続 関節 伸縮',depthOrder:'遮蔽 Zソート 深度',
+  viewPair:'基準画 視点',viewAdd:'方向別原画',viewSample:'モーフ 角度 方向別原画',viewDivisions:'解像度 誤差',viewSwitch:'可視 表示 切替',
+  sliderValue:'パラメータ つまみ 操作',twoLink:'IK ボーン 骨 関節 曲げる 姿勢 腕 脚 ひじ ひざ',
   time:'秒 再生 アニメーション t',oscillate:'周期 波 振幅 sin 揺れ',keyframes:'秒 補間 キー アニメーション',
   blendPaths:'モーフ 表情 変形',layerPose:'支点 回転 変形',inputLevel:'音 声 口パク',
   recoverOpacity:'逆算 透明度 アルファ',blendError:'誤差 残差 RGB',layerStrength:'透明度 不透明度 レイヤー',
@@ -59,7 +63,7 @@ const aliases={
 const catalogue=Object.entries(nodeTypes).filter(([,s])=>s.output).map(([type,spec])=>{
   const terms=[type,spec.label,spec.category,aliases[type]??''];
   for(const field of Object.values(spec.fields)){
-    if(['series','palette','colors','mask','surface','light'].includes(field.kind))terms.push(typeNames[field.kind]);
+    if(['series','palette','colors','mask','surface','light','frame3','camera3','view3','views'].includes(field.kind))terms.push(typeNames[field.kind]);
     if(field.options)terms.push(...Object.values(field.options));
   }
   return {type,spec,index:normalize(terms.join(' '))};

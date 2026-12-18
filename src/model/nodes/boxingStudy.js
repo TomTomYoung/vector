@@ -6,7 +6,7 @@ import {groupView} from '../nodeGroups.js';
 // spring and rear heel lift. The half extension at 7.32 seconds is a feint.
 // Keys mark actions, not video frames. The finished graph contains only
 // editable scalar tracks and cubic curves.
-const beats=[
+export const beats=[
   [0,    0,0,0,0,0,0,0,0],
   [.25,  0,0,0,-.2,0,0,-1,0],
   [.49,  0,0,0,.1,0,0,.55,0],

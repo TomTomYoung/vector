@@ -24,7 +24,9 @@
 
 [シャドーボクシング](../index.html?example=nodes&preset=boxing&stage=1)は[2リンクの逆運動学](../src/model/nodes/motion.js)4個を含む275ノードで作成しました。1グラフの上限は384ノードです。図形数、頂点数、計算量、保存サイズの上限は維持しています。
 
-ノードは57分類388種類で、作例は55本です。[汎用ノードだけで描いた作例](../index.html?example=nodes&preset=blueInk)、[人物作例2 v2・アルちゃん](../index.html?example=nodes&preset=portrait2v2)、[人物作例2 v1・夕風](../index.html?example=nodes&preset=portrait2)、[青い髪の3方向](../index.html?example=nodes&preset=portrait)、[音の花](../index.html?example=nodes&preset=pulse)、[重みで変わる曲線](../index.html?example=nodes&preset=weights)、[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
+[アルちゃんの360°作画](../index.html?example=nodes&preset=orbitBoxing&stage=1)と[機械アーム](../index.html?example=nodes&preset=orbitArm)は[3Dの座標と投影](../src/model/nodes/space.js)を共有します。[方向別の原画補間](../src/model/nodes/viewDrawings.js)は人物名や部位名を参照しません。検証は[視点と関節のテスト](../tests/viewStudy.test.mjs)とブラウザーの保存・再編集を含みます。操作手順と未対応の範囲は[ジオメトリノード](geometry-nodes.md)を参照してください。
+
+ノードは59分類403種類で、作例は57本です。[汎用ノードだけで描いた作例](../index.html?example=nodes&preset=blueInk)、[人物作例2 v2・アルちゃん](../index.html?example=nodes&preset=portrait2v2)、[人物作例2 v1・夕風](../index.html?example=nodes&preset=portrait2)、[青い髪の3方向](../index.html?example=nodes&preset=portrait)、[音の花](../index.html?example=nodes&preset=pulse)、[重みで変わる曲線](../index.html?example=nodes&preset=weights)、[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
 
 [画像の分解](../src/model/nodes/trace.js)はローカルのワーカーで行い、[通常のグラフ](../src/model/nodes/layerGraph.js)へ変換します。[汎用作図の作例](../src/model/nodes/drawingExamples.js)はノードの値と配線を記述し、[作図と着色](../src/model/nodes/drawing.js)側には作例の座標や人物に固有の処理を持ち込みません。
 

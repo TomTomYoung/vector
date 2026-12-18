@@ -22,6 +22,11 @@ export const timelineMarkup=`
       <select aria-label="背景色"><option value="white">白背景</option><option value="#192337">紺背景</option><option value="#00ff00">緑背景</option></select>
       <button type="button" data-time="clean" title="画面を押すかEscで操作を戻します">操作を隠す</button>
     </div>
+    <div class="gn-dials" hidden>
+      <select aria-label="操作する値"></select>
+      <input type="range" aria-label="操作スライダー" step="any">
+      <output></output>
+    </div>
     <div class="gn-time-note" role="status" hidden></div>
   </section>`;
 
@@ -37,6 +42,22 @@ export class Playback {
     this.range=find('[type=range]');this.reading=find('output');
     this.length=find('[type=number]');this.loop=find('[type=checkbox]');
     [this.speed,this.background]=this.bar.querySelectorAll('select');
+    this.dials=find('.gn-dials');
+    this.choice=this.dials.querySelector('select');
+    this.slider=this.dials.querySelector('input');
+    this.choice.onchange=()=>this.syncSlider();
+    this.slider.oninput=()=>{
+      const n=editor.get(this.choice.value);
+      if(!n||n.type!=='sliderValue'||n.inputs.value)return;
+      n.values.value=this.slider.valueAsNumber;
+      const box=editor.find('#gn-val-'+n.id+'-value');
+      if(box)box.value=n.values.value;
+      this.syncSlider();
+      // A graph edit starts a fresh evaluator. Keep the same time and
+      // play/pause state when the camera moves during playback.
+      this.view=null;this.draw();
+    };
+    this.slider.onchange=()=>editor.commit();
     this.generation=0;
     this.duration=defaultTimeline.duration;this.time=0;
     this.play.onclick=()=>this.toggle();
@@ -76,9 +97,25 @@ export class Playback {
     this.duration=s.duration;this.time=s.time;this.loop.checked=s.loop;
     this.sync();
   }
+  syncSlider(){
+    const n=this.editor.get(this.choice.value);
+    if(!n||n.type!=='sliderValue')return;
+    const {low,high,value}=n.values;
+    this.slider.min=low;this.slider.max=high;this.slider.value=value;
+    this.slider.disabled=low>=high;
+    this.dials.querySelector('output').textContent=String(+this.slider.valueAsNumber.toFixed(3));
+  }
   update(){
     const nodes=this.editor.graph.nodes,hasMic=nodes.some(n=>n.type==='inputLevel');
-    const enabled=hasMic||nodes.some(n=>n.type==='time');
+    const dials=nodes.filter(n=>n.type==='sliderValue'&&!Object.keys(n.inputs).length);
+    const selected=this.choice.value;
+    this.choice.replaceChildren(...dials.map(n=>new Option(n.title||n.id,n.id)));
+    if(dials.some(n=>n.id===selected))this.choice.value=selected;
+    this.dials.hidden=!dials.length;
+    this.syncSlider();
+    const timed=hasMic||nodes.some(n=>n.type==='time');
+    const enabled=timed||dials.length;
+    this.bar.querySelector('.gn-trackbar').hidden=!timed;
     this.bar.hidden=!enabled;
     this.mic.hidden=this.meter.hidden=!hasMic;
     if(!enabled){this.stage(false);this.release();this.view=null;}
@@ -110,7 +147,7 @@ export class Playback {
   }
   clearNote(message=''){this.note.hidden=!message;this.note.textContent=message;}
   autoplay(){
-    if(!this.bar.hidden&&!this.editor.action('apply').disabled&&!matchMedia('(prefers-reduced-motion: reduce)').matches)this.start();
+    if(!this.bar.hidden&&!this.range.parentElement.hidden&&!this.editor.action('apply').disabled&&!matchMedia('(prefers-reduced-motion: reduce)').matches)this.start();
   }
   toggle(){if(this.running)this.pause();else this.start();}
   seek(t){
@@ -153,7 +190,7 @@ export class Playback {
     try{
       if(e.action('apply').disabled)return e.refresh();
       if(!this.view){
-        e.handles.enabled=false;
+        e.handles.enabled=false;e.handles.clearOriginal();
         this.view=motionPreview(e.graph);
         const paper=e.action('paper').getAttribute('aria-pressed')==='true';
         const art=e.preview.querySelector(':scope > g');

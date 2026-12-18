@@ -1,3 +1,5 @@
+import {spaceNodes} from './nodes/space.js';
+import {viewNodes} from './nodes/viewDrawings.js';
 import {motionNodes,checkTimeline} from './nodes/motion.js';
 import {inkLightNodes} from './nodes/inkLight.js';
 import {paintNodes} from './nodes/paintNodes.js';
@@ -42,7 +44,7 @@ import {validShade} from './nodes/portrait/brush.js';
 import {parameters} from './nodes/parameters.js';
 
 export const nodeTypes={
-  ...motionNodes,
+  ...motionNodes,...spaceNodes,...viewNodes,
   snapshot:source('選択図形',{},(_,n)=>n.shapes,'開いた時点の選択図形のコピーです。元の図形を変更しても保持されます。'),
   rectangle:source('長方形',{...center,w:positive('幅',140),h:positive('高さ',90)},({x,y,w,h})=>
     [shape([pt(x-w/2,y-h/2),pt(x+w/2,y-h/2),pt(x+w/2,y+h/2),pt(x-w/2,y+h/2)])]),
@@ -225,6 +227,13 @@ function evaluateFrom(graph,id,clock={},plan=validateGraph(graph),previous){
         assert(validShade({type:'linear',x1:0,y1:0,x2:1,y2:0,stops:result})&&result[0].at===0&&result.at(-1).at===1,
           'パレットの色と位置を確認してください。');
         work+=result.length;
+      }else if(output==='frame3'||output==='camera3'||output==='view3'){
+        assert(result.length===1&&Object.values(result[0]).every(v=>Array.isArray(v)?
+          v.length===3&&v.every(Number.isFinite):typeof v==='boolean'||Number.isFinite(v)),'3Dの座標と倍率を確認してください。');
+        work++;
+      }else if(output==='views'){
+        assert(result.length>=2&&result.length<=64,'方向別原画は2〜64枚です。');
+        work+=result.length;
       }else if(output==='surface'||output==='light'){
         assert(Array.isArray(result)&&result.length===1&&record(result[0])&&
           Object.values(result[0]).every(v=>typeof v!=='number'||Number.isFinite(v)),'立体または光源の値を確認してください。');
@@ -320,6 +329,7 @@ export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},
   else buildExample(name,add,x,y,r);
   const graph={version:1,nodes};
   if(groups)graph.groups=groups;
+  if(name==='orbitBoxing')graph.timeline={duration:12,time:1.1,loop:true};
   validateGraph(graph);
   return graph;
 }

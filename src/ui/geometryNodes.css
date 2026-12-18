@@ -425,3 +425,13 @@
   #geometry-nodes.gn-has-time:not(.gn-on-stage) .gn-actions { position:static; flex-direction:row; }
   #geometry-nodes.gn-has-time:not(.gn-on-stage) .gn-paper { margin:2px; }
 }
+
+#geometry-nodes [data-kind=frame3] { --port:#953362; --wash:#ffdfec; }
+#geometry-nodes [data-kind=camera3] { --port:#375099; --wash:#e2eaff; }
+#geometry-nodes [data-kind=view3] { --port:#00705b; --wash:#d3ffef; }
+#geometry-nodes [data-kind=views] { --port:#7443ac; --wash:#eee0fb; }
+#geometry-nodes .gn-dials:not([hidden]) { display:flex; align-items:center; margin-top:6px; gap:7px; flex:1 1 300px; min-width:0; }
+#geometry-nodes .gn-time .gn-trackbar[hidden] { display:none; }
+#geometry-nodes .gn-dials select { max-width:50%; }
+#geometry-nodes.gn-on-stage .gn-dials { max-width:620px; margin:0; }
+.gn-paper svg:has(> .gn-original) > g:first-child:not(.gn-original) { visibility:hidden; }
