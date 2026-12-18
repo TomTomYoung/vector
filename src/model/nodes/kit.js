@@ -1,6 +1,6 @@
 import {mapContours as mapGeometry} from './contours.js';
 // Common typed sockets and bounded contour operations.
-export const graphLimits = {nodes:64, shapes:1024, vertices:32768, work:180000, bytes:512000};
+export const graphLimits = {nodes:128, shapes:1024, vertices:32768, work:180000, compound:65536, bytes:1024000};
 export const typeNames = {geometry:'図形', points:'点群', number:'数値', series:'数列', portrait:'人物'};
 const number=(label,value,min=-1e5,max=1e5,integer=false)=>({kind:'number',label,value,min,max,integer});
 const positive=(label,value)=>number(label,value,0.001);

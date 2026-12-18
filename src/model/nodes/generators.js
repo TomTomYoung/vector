@@ -1,3 +1,4 @@
+import {cubicLine} from './drawing.js';
 import {category,center,angle,radius,number,positive,count,steps,sequence,pt,shape,polar,deg,tau,assert,lerp} from './kit.js';
 
 const draw=category('記号・輪郭');
@@ -82,10 +83,8 @@ export const generators={
     path(p.steps,t=>pt(p.x+p.w*(t-.5),p.y+p.amp*Math.sin(t*tau*p.cycles+p.phase*deg)))),
   cubic:curve('3次ベジェ',{x1:number('始点 X',150),y1:number('始点 Y',360),x2:number('制御1 X',280),y2:number('制御1 Y',20),
     x3:number('制御2 X',480),y3:number('制御2 Y',560),x4:number('終点 X',630),y4:number('終点 Y',200),steps},p=>
-    path(p.steps,t=>{
-      const f=(a,b,c,d)=>a*(1-t)**3+3*b*t*(1-t)**2+3*c*t*t*(1-t)+d*t**3;
-      return pt(f(p.x1,p.x2,p.x3,p.x4),f(p.y1,p.y2,p.y3,p.y4));
-    })),
+    [cubicLine([1,2,3,4].map(i=>pt(p['x'+i],p['y'+i])),p.steps)],
+    'プレビューの点をドラッグして形を変えます。分割数は頂点を使う加工の精度です。SVGには3次ベジェとして出力します。'),
   flower:curve('波打つ円',{...center,radius,amp:number('振幅',22),frequency,phase:number('位相 °',0),steps},p=>
     path(p.steps,t=>polar(p,p.radius+p.amp*Math.sin(t*tau*p.frequency+p.phase*deg),t*tau),true)),
 };

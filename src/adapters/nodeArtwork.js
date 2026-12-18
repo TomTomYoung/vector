@@ -1,4 +1,4 @@
-import {vectorPath,maskOf} from '../model/nodes/contours.js';
+import {vectorPath,maskOf,ringsOf} from '../model/nodes/contours.js';
 import {evaluateGraph, graphLimits, parseGraph} from '../model/geometryNodes.js';
 
 const ns='http://www.w3.org/2000/svg';
@@ -65,19 +65,39 @@ function paintServer(defs,shade){
   defs.append(g);
   return 'url(#'+g.id+')';
 }
+function compound(points,{sizes,round}){
+  let start=0,d='';
+  const pair=(a,b,t)=>(+(a.x+(b.x-a.x)*t).toFixed(3))+' '+(+(a.y+(b.y-a.y)*t).toFixed(3));
+  for(const n of sizes){
+    const at=i=>points[start+(i+n)%n];
+    for(let i=0;i<n;i++){
+      const v=at(i),a=at(i-1),b=at(i+1);
+      const left=Math.hypot(a.x-v.x,a.y-v.y),right=Math.hypot(b.x-v.x,b.y-v.y);
+      const radius=round*Math.min(left,right,9);
+      d+=(i?'L':'M')+pair(v,a,radius?radius/left:0);
+      if(radius)d+='Q'+pair(v,v,0)+' '+pair(v,b,radius/right);
+    }
+    d+='Z';start+=n;
+  }
+  return d;
+}
 function pathData(points,closed){
+  const rings=ringsOf(points);
+  if(rings)return compound(points,rings);
   return vectorPath(points)??'M'+points.map(p=>(+p.x.toFixed(6))+','+(+p.y.toFixed(6))).join('L')+(closed?'Z':'');
 }
 export function renderContours(shapes){
   const group=document.createElementNS(ns,'g'),defs=document.createElementNS(ns,'defs'),paints=new Map(),clips=new Map();
   for(const s of shapes){
     const path=document.createElementNS(ns,'path');
+    if(ringsOf(s.points))path.setAttribute('fill-rule','evenodd');
     path.setAttribute('d',pathData(s.points,s.closed));
     const mask=maskOf(s.points);
     if(mask){
       if(!clips.has(mask)){
         const clip=document.createElementNS(ns,'clipPath'),boundary=document.createElementNS(ns,'path');
         do{clip.id='vector-cut-'+(++serial);}while(document.getElementById(clip.id));
+        if(ringsOf(mask))boundary.setAttribute('clip-rule','evenodd');
         boundary.setAttribute('d',pathData(mask,true));clip.append(boundary);defs.append(clip);
         clips.set(mask,clip.id);
       }

@@ -1,3 +1,4 @@
+import {drawingExamples} from './drawingExamples.js';
 import {portraits} from './portrait/index.js';
 import {gallery,buildGallery} from './gallery.js';
 // IDs and links use the original v1 graph format. Coordinates refer to the
@@ -5,7 +6,7 @@ import {gallery,buildGallery} from './gallery.js';
 export const extraExamples={
   seeds:'ひまわりの種', glass:'ステンドグラス', wave:'波の帯', wheels:'歯車の輪郭',
   threads:'糸かけの星', tunnel:'四角のトンネル', daisies:'花のタイル', gauges:'長さで変わる目盛り',
-  ...gallery,...portraits
+  ...gallery,...drawingExamples,...portraits
 };
 export function buildExample(name,add,x,y,r){
   const center={x,y};
