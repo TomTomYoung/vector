@@ -22,7 +22,9 @@
 
 [動くアルちゃん](../index.html?example=nodes&preset=portrait2v3&stage=1)は、[人物作例2 v3](../index.html?example=nodes&preset=portrait2v3)の183ノードを12秒で再生します。[時間で動く振り子](../index.html?example=nodes&preset=timeDemo)で基本の接続を試せます。時刻は秒単位です。マイクの入力値を保存せず、SVGには指定時刻の図形と編集用グラフを記録します。
 
-ノードは57分類387種類で、作例は54本です。[汎用ノードだけで描いた作例](../index.html?example=nodes&preset=blueInk)、[人物作例2 v2・アルちゃん](../index.html?example=nodes&preset=portrait2v2)、[人物作例2 v1・夕風](../index.html?example=nodes&preset=portrait2)、[青い髪の3方向](../index.html?example=nodes&preset=portrait)、[音の花](../index.html?example=nodes&preset=pulse)、[重みで変わる曲線](../index.html?example=nodes&preset=weights)、[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
+[シャドーボクシング](../index.html?example=nodes&preset=boxing&stage=1)は[2リンクの逆運動学](../src/model/nodes/motion.js)4個を含む275ノードで作成しました。1グラフの上限は384ノードです。図形数、頂点数、計算量、保存サイズの上限は維持しています。
+
+ノードは57分類388種類で、作例は55本です。[汎用ノードだけで描いた作例](../index.html?example=nodes&preset=blueInk)、[人物作例2 v2・アルちゃん](../index.html?example=nodes&preset=portrait2v2)、[人物作例2 v1・夕風](../index.html?example=nodes&preset=portrait2)、[青い髪の3方向](../index.html?example=nodes&preset=portrait)、[音の花](../index.html?example=nodes&preset=pulse)、[重みで変わる曲線](../index.html?example=nodes&preset=weights)、[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
 
 [画像の分解](../src/model/nodes/trace.js)はローカルのワーカーで行い、[通常のグラフ](../src/model/nodes/layerGraph.js)へ変換します。[汎用作図の作例](../src/model/nodes/drawingExamples.js)はノードの値と配線を記述し、[作図と着色](../src/model/nodes/drawing.js)側には作例の座標や人物に固有の処理を持ち込みません。
 

@@ -95,5 +95,5 @@ export function drawingRecipe(add,s,X,Y){
     }
     return groups;
   }
-  return {put,group,pen,dot,glow,shade,taper,stack,finish};
+  return {put,group,pen,dot,glow,shade,taper,stack,finish,groups};
 }

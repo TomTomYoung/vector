@@ -9,6 +9,7 @@ const aliases={
   lightAlong:'ライティング 拡散光 線幅 陰影',glintAlong:'ハイライト 反射',edgeAlong:'光源 方向 法線',
   pressureMod:'筆圧 乗算 補間',litStroke:'ライティング 輪郭線 色トレス 筆圧',relightStroke:'画像 抽出 左右幅 光源 筆圧',
   slopeFill:'着色 直線 グラデーション 下地',recoverMultiply:'陰影 下塗り 推定',recoverScreen:'光沢 下塗り 推定',
+  twoLink:'IK ボーン 骨 関節 曲げる 姿勢 腕 脚 ひじ ひざ',
   time:'秒 再生 アニメーション t',oscillate:'周期 波 振幅 sin 揺れ',keyframes:'秒 補間 キー アニメーション',
   blendPaths:'モーフ 表情 変形',layerPose:'支点 回転 変形',inputLevel:'音 声 口パク',
   recoverOpacity:'逆算 透明度 アルファ',blendError:'誤差 残差 RGB',layerStrength:'透明度 不透明度 レイヤー',
