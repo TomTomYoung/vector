@@ -72,6 +72,11 @@ function compound(points,{sizes,round}){
   const pair=(a,b,t)=>(+(a.x+(b.x-a.x)*t).toFixed(3))+' '+(+(a.y+(b.y-a.y)*t).toFixed(3));
   for(const n of sizes){
     const at=i=>points[start+(i+n)%n];
+    if(!round){
+      d+='M'+points.slice(start,start+n).map(p=>(+p.x.toFixed(5))+' '+(+p.y.toFixed(5))).join('L')+'Z';
+      start+=n;
+      continue;
+    }
     for(let i=0;i<n;i++){
       const v=at(i),a=at(i-1),b=at(i+1);
       const left=Math.hypot(a.x-v.x,a.y-v.y),right=Math.hypot(b.x-v.x,b.y-v.y);

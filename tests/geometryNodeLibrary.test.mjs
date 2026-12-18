@@ -19,10 +19,14 @@ function fixture(type,values={},sources={}){
     if(f.kind==='portrait')inputs[key]='pose';
     if(f.kind==='series')inputs[key]='values';
   }
+  if(spec.category==='交差と遮蔽'){inputs.a='line';b.values.y=300;}
+  if(spec.category==='線端と接線')for(const k of Object.keys(inputs))inputs[k]=k==='b'?'next':'line';
   const n=N(type,'target',0,0,values,{...inputs,...sources});
   if(type==='snapshot')n.shapes=[{points:[{x:0,y:0},{x:1,y:1}],closed:false,stroke:'#121212',width:2,fill:'none',opacity:1}];
   const nodes=[a,b,ps,n,valuesNode];
-  if(inputs.geometry==='line')nodes.push(N('line','line',0,0));
+  if(type==='fieldFill'||type==='fieldIsolines')nodes[2]=N('grid','ps',0,0,{cols:4,rows:3});
+  if(inputs.b==='next')nodes.push(N('line','next',0,0,{x1:650,x2:720,y1:330,y2:410}));
+  if(inputs.geometry==='line'||inputs.a==='line')nodes.push(N('line','line',0,0));
   if(inputs.palette||inputs.colors)nodes.push(N('palette3','palette',0,0));
   if(inputs.colors)nodes.push(N('rampColors','colors',0,0,{},{palette:'palette',series:'values'}));
   if(inputs.mask)nodes.push(N('alphaMask','mask',0,0,{},{geometry:'b'}));
@@ -49,6 +53,7 @@ for(const [type,s] of Object.entries(nodeTypes)){
 test('Every example reopens with the same contours at a nonzero page origin',()=>{
   const expected={flower:18,mesh:85,stars:30,seeds:180,glass:50,wave:22,wheels:2,threads:79,tunnel:28,daisies:56,gauges:21,
     pulse:288,bubbles:374,signal:95,tapes:9,weights:10,lace:121,prism:24,butterfly:1000,crystal:243,fern:960,tree:511,labyrinth:255,net:159,
+    crossWeave:10,curveLight:149,flowRibbon:104,tideMap:61,lineEclipse:80,
     inkThreads:9,inkVeil:65,inkShine:109,inkWave:1,inkEye:16,blueInk:263,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};
   for(const name of ['flower','mesh','stars',...Object.keys(extraExamples)]){
     const g=exampleGraph(name,{x:-220,y:100,width:800,height:600});

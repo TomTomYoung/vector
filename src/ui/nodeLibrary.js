@@ -6,6 +6,13 @@ function normalize(s){
   return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 }
 const aliases={
+  crossingCount:'交差 回数',lineCrossings:'交差 交点 座標',crossPositions:'交差 比率',cutCrossings:'編み込み 交互 切断 ギャップ',
+  occludeLine:'遮蔽 前後 重なり 隠線 消去 切り抜き',lineClearance:'最短 距離',snapEnds:'スナップ 端点 投影',
+  smoothJoin:'接線 連続 C1 ベジェ',bridgeEnds:'接続 G1 補間',roundTurns:'フィレット 角丸',
+  fieldGrid:'格子 サンプリング',curveDistance:'距離場 法線',signedDistance:'距離場 SDF 内外 輪郭',
+  curveProgress:'弧長 位置',curveRatio:'相対距離 幅方向',projectCurve:'投影 射影',
+  fieldFill:'分布 グラデーション 距離場',fieldIsolines:'等高線 等距離 等値線',curveShade:'光の帯 影 距離場 グラデーション',
+  alongShade:'長さ方向 流れ グラデーション',betweenShade:'幅方向 グラデーション',edgeShade:'距離場 輪郭 リムライト',
   lineBundle:'毛束 平行線 二重線 収束 拡散',wobbleLine:'ノイズ ランダム ぶれ',dryInk:'掠れ かすれ インク',
   fadeStroke:'線内 透明度 不透明度 アルファ',tintStroke:'筆圧 線内 グラデーション アルファ',breakLine:'途切れ 分割 欠落',
   blendLayers:'レイヤー ブレンド',alphaMask:'アルファマスク',lumaMask:'輝度マスク',rangeMask:'色域マスク',

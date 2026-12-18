@@ -65,7 +65,7 @@ function blend(p){
   }
   return hex(rgb(p.a).map((a,i)=>lerp(a,255*modes[p.mode](a/255,top[i]/255),p.amount/100)));
 }
-function sample(stops,t,alpha=false){
+export function sample(stops,t,alpha=false){
   t=unit(t);
   const i=stops.findIndex(s=>s.at>=t);
   if(i===0)return alpha?stops[0].alpha:stops[0].color;

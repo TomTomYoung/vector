@@ -236,6 +236,7 @@
 #geometry-nodes [data-do=trace],#geometry-nodes [data-do=regions],#geometry-nodes [data-do=pins] { color:#116366; background:#e0f4f0; white-space:nowrap; }
 #geometry-nodes [data-do=pins][aria-pressed=true] { background:#1c4854!important; color:white; }
 .gn-handles :is(polyline,polygon) { pointer-events:none; fill:none; stroke:#077d84; stroke-width:1.6; stroke-dasharray:5 3; vector-effect:non-scaling-stroke; }
+.gn-handles path { pointer-events:none; fill:none; stroke:#d44719; stroke-width:1.7; vector-effect:non-scaling-stroke; }
 .gn-handles circle { cursor:grab; touch-action:none; fill:#fff; stroke:#d44719; stroke-width:2; vector-effect:non-scaling-stroke; }
 .gn-handles .gn-anchor { fill:#008f8c; stroke:white; }
 .gn-handles circle:hover { fill:#ffbf68; }

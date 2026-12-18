@@ -230,6 +230,39 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     click('[data-view=side]');action('apply');await tick();
     assert(output()===g&&g.querySelectorAll('clipPath').length===1,'in-place');
   });
+  await check('Crossing gaps, foreground movement and connected tangents update the live drawing',async()=>{
+    await start();click('#nodes-btn');preset('crossWeave');
+    const drawings=()=>[...doc.querySelectorAll('.gn-paper path')].map(el=>el.getAttribute('d')).join('|');
+    const before=drawings();edit('aCut-gap',12);
+    assert(paths()===10&&drawings()!==before,'alternate gaps');
+    action('undo');assert(drawings()===before,'gap undo');
+    preset('lineEclipse');const waves=drawings();
+    edit('sun-x',200);assert(drawings()!==waves&&!q('[data-do=apply]').disabled,'recompute behind the circle');
+    preset('flowRibbon');
+    click('[data-id=shape] .gn-open');const rim=drawings();
+    edit('spine-strength',70);assert(drawings()!==rim&&q('.gn-paper mask'),'tangent edit shades both sides');
+    preset('tideMap');assert(q('.gn-paper path[fill-rule=evenodd]')&&q('[data-id=depth]'),'grid and contours');
+    action('cancel');
+  });
+  await check('Dragging the shared curve moves a highlight across separate shapes and reopens without guides',async()=>{
+    await start();click('#nodes-btn');preset('curveLight');click('[data-id=guide] .gn-handle');action('pins');
+    const preview=()=>[...doc.querySelectorAll('.gn-paper path[fill-rule=evenodd]')].map(p=>p.getAttribute('d')).join('|');
+    const svg=q('.gn-paper svg'),pin=q('.gn-handles circle[data-handle="1"]');
+    const initial=preview(),r=pin.getBoundingClientRect();
+    assert(initial&&q('.gn-handles path').getAttribute('d').includes('C'),'visible working curve');
+    const pointer=(target,name,dy)=>target.dispatchEvent(new w.PointerEvent(name,{pointerId:35,button:0,
+      clientX:r.x+r.width/2,clientY:r.y+r.height/2+dy,bubbles:true}));
+    pointer(pin,'pointerdown',0);pointer(svg,'pointermove',24);pointer(svg,'pointerup',24);
+    const changed=preview();assert(changed!==initial,'the field follows one handle');
+    action('undo');assert(preview()===initial,'one undo');
+    action('redo');assert(preview()===changed,'redo');
+    action('apply');await tick();
+    assert(!output().querySelector('image,.gn-handles')&&output().querySelectorAll('mask').length===2,'native color and coverage');
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    assert(preview()===changed&&q('#gn-val-ribbon-levels').value==='45','reconstructed from original graph');
+    action('cancel');
+  });
   await check('Masks and blending operate on the rendered layer, including translucent pixels',async()=>{
     const {renderContours}=await import('../src/adapters/nodeArtwork.js');
     const {nodeTypes,createNode}=await import('../src/model/geometryNodes.js');
