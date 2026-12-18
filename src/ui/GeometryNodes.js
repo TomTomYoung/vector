@@ -24,6 +24,47 @@ function renderSocket(kind,label,key){
   else el.dataset.output=kind;
   return el;
 }
+// A single output may feed multiple columns. Keep long forward wires away
+// from the input sockets on any intervening cards.
+function wirePath(a,b,boxes){
+  const k=Math.max(45,Math.abs(b.x-a.x)*.48);
+  const direct='M'+a.x+' '+a.y+'C'+(a.x+k)+' '+a.y+' '+(b.x-k)+' '+b.y+' '+b.x+' '+b.y;
+  if(b.x-a.x<200)return direct;
+  const blocked=boxes.filter(r=>r.left>a.x+20&&r.right<b.x-20);
+  if(!blocked.some(r=>r.top<Math.max(a.y,b.y)&&r.bottom>Math.min(a.y,b.y)))return direct;
+  const middle=(a.y+b.y)/2;
+  let above=middle,below=middle;
+  for(const r of blocked.sort((x,y)=>y.top-x.top)){
+    if(above>r.top&&above<r.bottom)above=r.top;
+  }
+  for(const r of blocked.sort((x,y)=>x.bottom-y.bottom)){
+    if(below>r.top&&below<r.bottom)below=r.bottom;
+  }
+  const y=middle-above<below-middle?above:below;
+  const dx=Math.min(42,...blocked.map(r=>Math.min(r.left-a.x,b.x-r.right)-9));
+  const bend=.72*dx;
+  return `M${a.x} ${a.y} C${a.x+bend} ${a.y} ${a.x+dx-bend} ${y} ${a.x+dx} ${y} H${b.x-dx} C${b.x-dx+bend} ${y} ${b.x-bend} ${b.y} ${b.x} ${b.y}`;
+}
+function initialSelection(graph){
+  return graph.nodes.find(n=>nodeTypes[n.type].output==='series')?.id??
+    graph.nodes.find(n=>n.type==='circlePoints')?.id??graph.nodes[0].id;
+}
+function previewSeries(status,label,values){
+  const n=values.length;
+  const lo=values.reduce((a,b)=>Math.min(a,b)),hi=values.reduce((a,b)=>Math.max(a,b));
+  const fmt=x=>Number(x.toPrecision(5));
+  status.textContent=label+'　'+n+'個（'+fmt(lo)+' 〜 '+fmt(hi)+'）';
+  status.title=values.slice(0,16).map(fmt).join('、')+(n>16?'…':'');
+  const chart=document.createElementNS(svgNS,'svg'),line=document.createElementNS(svgNS,'polyline');
+  chart.setAttribute('viewBox','0 0 240 26');
+  chart.setAttribute('preserveAspectRatio','none');chart.setAttribute('aria-hidden','true');
+  const samples=Math.max(2,Math.min(512,n));
+  const points=Array.from({length:samples},(_,i)=>{
+    const t=i/(samples-1),v=values[Math.round(t*(n-1))];
+    return 240*t+','+(lo===hi?13:24-22*(v-lo)/(hi-lo));
+  });
+  line.setAttribute('points',points.join(' '));chart.append(line);status.append(chart);
+}
 const layout=`
   <header class="gn-header">
     <h2 id="gn-title">ジオメトリノード</h2>
@@ -31,8 +72,10 @@ const layout=`
     <button data-do="redo" aria-label="ノード操作をやり直す" title="やり直す (Ctrl+Y)"></button>
     <div class="gn-space"></div>
     <select aria-label="作例に切り替える" id="gn-examples">
-      <option value="">作例・新規</option><option value="flower">花の輪</option><option value="mesh">三角形の網</option>
-      <option value="stars">星のリース</option><option value="empty">白紙から作る</option>
+      <option value="">作例・新規</option><option value="empty">白紙から作る</option>
+      <optgroup label="基本の配置">
+        <option value="flower">花の輪</option><option value="mesh">三角形の網</option><option value="stars">星のリース</option>
+      </optgroup>
     </select>
     <button data-do="load" aria-label="ノードJSONを開く" title="ノードJSONを開く"></button>
     <input type="file" hidden accept=".json,application/json">
@@ -57,7 +100,7 @@ const layout=`
       <div class="gn-picker" hidden>
         <div class="gn-context" hidden><strong></strong><button data-do="unlink-context">絞り込み解除</button></div>
         <div class="gn-searchbar">
-          <input type="search" aria-label="ノードを検索" placeholder="ノード名・機能を検索">
+          <input type="search" aria-label="ノードを検索" placeholder="ノードを検索">
           <select aria-label="ノードの分類" class="gn-category"><option value="">全カテゴリ</option></select>
         </div>
         <div class="gn-filters">
@@ -65,12 +108,13 @@ const layout=`
           <button data-filter="geometry" data-kind="geometry">図形</button>
           <button data-filter="points" data-kind="points">点群</button>
           <button data-filter="number" data-kind="number">数値</button>
+          <button data-filter="series" data-kind="series">数列</button>
           <span class="gn-match" role="status"></span>
         </div>
         <div class="gn-list"></div>
       </div>
       <footer class="gn-footer">
-        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span>
+        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span>
         <span class="gn-guide" role="status"></span>
       </footer>
     </section>
@@ -114,7 +158,16 @@ class GeometryNodes {
     this.category=this.find('.gn-category');
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
-    for(const [id,label] of Object.entries(extraExamples))examples.add(new Option(label,id),examples.options.length-1);
+    for(const [label,keys] of [
+      ['数列と曲線',['pulse','bubbles','signal','tapes','weights']],
+      ['幾何と模様',['lace','prism','butterfly','glass','wheels','wave','threads','tunnel']],
+      ['フラクタルと点群',['crystal','fern','tree','labyrinth','net','seeds','daisies']],
+      ['計測と数値',['gauges']]
+    ]){
+      const group=document.createElement('optgroup');group.label=label;
+      for(const key of keys)group.append(new Option(extraExamples[key],key));
+      examples.append(group);
+    }
     this.wireEvents();
   }
 
@@ -136,7 +189,7 @@ class GeometryNodes {
     const start=Object.hasOwn(extraExamples,preset)||['mesh','stars','empty'].includes(preset)?preset:'flower';
     this.graph=graph??exampleGraph(warning?'empty':start,this.paper);
     this.stack=[JSON.stringify(this.graph)];this.cursor=0;
-    this.selected=this.graph.nodes.find(n=>n.type==='circlePoints')?.id??this.graph.nodes[0].id;
+    this.selected=initialSelection(this.graph);
     this.action('apply').textContent=this.target?'変更を適用':'図面に適用';
     this.pending=null;this.drag=null;this.zoom=1;this.tx=0;this.ty=0;
     this.action('paper').setAttribute('aria-pressed','false');
@@ -177,7 +230,9 @@ class GeometryNodes {
     const n=this.get(id),info=n&&nodeTypes[n.type];
     if(read)this.readout();
     this.find('.gn-detail h3').textContent=info?.label??'ノードの操作';
-    this.find('.gn-detail p').textContent=info?.help??(n?
+    const aboutSeries=info?.output==='series'?'橙色の端子から数列を渡します。上に個数と範囲、値の変化を表示します。':
+      info&&Object.values(info.fields).some(f=>f.kind==='series')?'橙色の端子に数列を接続します。入力端子を選び「＋ ノード追加」からもつなげます。':null;
+    this.find('.gn-detail p').textContent=info?.help??aboutSeries??(n?
       '数値を直接変更できます。数値の端子に接続すると、その値を使います。':
       '右の出力端子と左の入力端子を順に押すか、ドラッグしてつなぎます。× で接続を外せます。');
     this.action('delete').disabled=this.action('copy').disabled=!info?.output;
@@ -250,13 +305,16 @@ class GeometryNodes {
 
   readout(results){
     const status=this.find('.gn-result'),selected=this.get(this.selected);
-    status.hidden=true;
-    if(!selected||nodeTypes[selected.type].output!=='number')return;
+    status.hidden=true;status.title='';
+    const kind=selected&&nodeTypes[selected.type].output;
+    if(kind!=='number'&&kind!=='series')return;
+    status.dataset.kind=kind;
     const label=nodeTypes[selected.type].label;
     try{
       if(this.find('.gn-card :invalid'))return;
       const v=results?.get(selected.id)??evaluateNode(this.graph,selected.id);
-      status.textContent=label+' ＝ '+Number(v.toPrecision(10));
+      if(kind==='series')previewSeries(status,label,v);
+      else status.textContent=label+' ＝ '+Number(v.toPrecision(10));
     }catch(e){status.textContent=e.message;}
     status.hidden=false;
   }
@@ -291,8 +349,11 @@ class GeometryNodes {
         const card=this.cards.get(n.id);
         card.classList.toggle('gn-unused',!results.has(n.id));
         for(const [key,source] of Object.entries(n.inputs)){
-          if(typeof results.get(source)==='number'){
-            card.querySelector('[data-field="'+key+'"] .gn-source').textContent=+results.get(source).toPrecision(7);
+          const value=results.get(source),info=nodeTypes[this.get(source).type];
+          if(info.output==='series'||info.output==='number'){
+            const el=card.querySelector('[data-field="'+key+'"] .gn-source');
+            el.title=info.label;
+            el.textContent=value===undefined?info.label:info.output==='series'?value.length+' 個':+value.toPrecision(7);
           }
         }
       }
@@ -351,11 +412,15 @@ class GeometryNodes {
   }
   edges(cursor){
     this.links.replaceChildren();
+    const boxes=this.graph.nodes.map(n=>{
+      const card=this.cards.get(n.id);
+      return {left:n.x,right:n.x+card.offsetWidth,top:n.y-16,bottom:n.y+card.offsetHeight+16};
+    });
     const wire=(a,b,kind,ghost)=>{
-      const path=document.createElementNS(svgNS,'path'),k=Math.max(45,Math.abs(b.x-a.x)*.48);
+      const path=document.createElementNS(svgNS,'path');
       path.dataset.kind=kind;
       if(ghost)path.setAttribute('stroke-dasharray','6 5');
-      path.setAttribute('d','M'+a.x+' '+a.y+'C'+(a.x+k)+' '+a.y+' '+(b.x-k)+' '+b.y+' '+b.x+' '+b.y);
+      path.setAttribute('d',wirePath(a,b,ghost?[]:boxes));
       this.links.append(path);
     };
     for(const n of this.graph.nodes)for(const [key,source] of Object.entries(n.inputs)){
@@ -551,7 +616,7 @@ class GeometryNodes {
     if(!groups.size)list.append(node('p','','一致するノードはありません。'));
   }
   load(graph){
-    this.graph=graph;this.selected=graph.nodes[0].id;
+    this.graph=graph;this.selected=initialSelection(graph);
     this.rebuild();this.fit();
   }
   async import(file){
@@ -589,6 +654,7 @@ class GeometryNodes {
       else this.root.close();
       return;
     }
+    if(e.isComposing)return;
     if(e.target===this.search&&key==='enter'){this.find('.gn-item')?.click();return;}
     if(e.target.matches('input,select'))return;
     if((e.ctrlKey||e.metaKey)&&['z','y'].includes(key)){

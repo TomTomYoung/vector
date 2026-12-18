@@ -1,4 +1,4 @@
-import {category,geometry,number,positive,choices,count,angle,center,color,seed,randomSequence,limit,
+import {category,geometry,number,positive,choices,count,angle,center,color,colorMix,seed,randomSequence,limit,
   graphLimits,assert,deg,tau,pt,polar,sequence,mix,lerp,bounds,place,mapGeometry,copies,wholePath,resample,size} from './kit.js';
 import {offsetMiter,simplifyPolyline,dashPolyline,slicePolyline} from '../polyline.js';
 import {polylineLength} from '../measurements.js';
@@ -9,12 +9,6 @@ const first=number('開始',.4),last=number('終了',1.5);
 const ratio=(list,i)=>i/Math.max(1,list.length-1);
 const each=(p,fn)=>p.geometry.map((s,i)=>fn(s,ratio(p.geometry,i),i));
 const around=(s,a,scale)=>{const o=bounds([s]);return place([s],o,o,a,scale)[0];};
-function colorMix(a,b,t){
-  return '#'+[1,3,5].map(i=>{
-    const read=c=>parseInt(c.slice(i,i+2),16);
-    return Math.round(lerp(read(a),read(b),t)).toString(16).padStart(2,'0');
-  }).join('');
-}
 function warp(p,fn){
   const o=bounds(p.geometry);
   return mapGeometry(p.geometry,v=>fn(o,v,v.x-o.x,v.y-o.y));
