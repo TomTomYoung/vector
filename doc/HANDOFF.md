@@ -6,6 +6,8 @@
 
 [ノード編集の手順と制限](geometry-nodes.md)および[作例](../index.html?example=nodes)を追加しました。上部の「ノード」で図形・点群・数値・数列・人物を接続できます。出力はレイヤー上のSVGグループになり、選択して「ノードを再編集」で更新できます。ノードの編集履歴は適用時に作図履歴1件にまとまります。
 
+[階層グループ](../src/model/nodeGroups.js)は版1のグラフに任意の `groups` 配列を持ちます。各要素の `id`、`title`、`x`、`y` は接続図上のカードを表し、`members` は直下のノードまたはグループのIDです。親は1つまでとし、循環・空グループ・出力ノードの取り込みを拒否します。計算と保存に使う配線は常に実ノードの入力です。[グループ表示](../src/ui/nodeGroupView.js)が境界の端子を組み立てます。人物の汎用作例では64ノードを11グループで整理し、顔 → 目 → 瞳と開けます。
+
 ノードは279種類で、作例は31本です。[汎用ノードだけで描いた作例](../index.html?example=nodes&preset=blueInk)、[青い髪の3方向](../index.html?example=nodes&preset=portrait)、[音の花](../index.html?example=nodes&preset=pulse)、[重みで変わる曲線](../index.html?example=nodes&preset=weights)、[長さで変わる目盛り](../index.html?example=nodes&preset=gauges)から開けます。端子を押して「＋ ノード追加」を選ぶと、その端子に合う候補が並びます。種類ごとの定義と作例は [src/model/nodes](../src/model/nodes/)、検索と接続候補は [nodeLibrary.js](../src/ui/nodeLibrary.js) にあります。保存形式は版1のままです。旧版で作ったグラフも編集できます。
 
 [画像の分解](../src/model/nodes/trace.js)はローカルのワーカーで行い、[通常のグラフ](../src/model/nodes/layerGraph.js)へ変換します。[汎用作図の作例](../src/model/nodes/drawingExamples.js)はノードの値と配線を記述し、[作図と着色](../src/model/nodes/drawing.js)側には作例の座標や人物に固有の処理を持ち込みません。

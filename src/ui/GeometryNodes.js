@@ -1,3 +1,5 @@
+import {GroupEditor,groupLayout} from './nodeGroupView.js';
+import {moveItems} from '../model/nodeGroups.js';
 import {handles,layerPanel,curveRow} from './nodeHandles.js';
 import {chooseImage} from './imageTrace.js';
 import {portraitPanel} from './portraitPanel.js';
@@ -91,6 +93,7 @@ const layout=`
     <section class="gn-left" aria-label="ノードの編集">
       <div class="gn-tools">
         <button data-do="add" class="gn-primary" aria-expanded="false">＋ ノード追加</button>
+        <button data-do="groups" aria-expanded="false" title="グループを作成・移動 (Ctrl+G)　Shift＋クリックで複数選択">グループ</button>
         <select id="gn-jump" aria-label="ノードへ移動" hidden></select>
         <button data-do="arrange" title="接続順に並べる">自動整列</button>
         <div class="gn-space"></div>
@@ -99,6 +102,7 @@ const layout=`
         <button data-do="in" aria-label="拡大">＋</button>
         <button data-do="fit" aria-label="全ノードを表示" title="全ノードを表示"></button>
       </div>
+      ${groupLayout}
       <div class="gn-board" tabindex="0" aria-label="接続図。見出しをドラッグして移動、端子同士を接続">
         <div class="gn-stage"><svg width="1" height="1" class="gn-links" aria-hidden="true"></svg></div>
       </div>
@@ -183,6 +187,7 @@ class GeometryNodes {
       for(const key of keys)group.append(new Option(extraExamples[key],key));
       examples.append(group);
     }
+    this.grouping=new GroupEditor(this);
     this.wireEvents();
   }
 
@@ -211,7 +216,7 @@ class GeometryNodes {
     this.studio=this.graph.nodes.some(n=>n.type==='portrait');
     this.find('.gn-portrait').replaceChildren();
     this.regions=this.graph.nodes.some(n=>n.type==='pathLayer')&&!this.studio;this.handles.reset();
-    this.root.showModal();this.rebuild();this.fit();
+    this.grouping.reset();this.root.showModal();this.rebuild();this.fit();
     if(warning)this.notice('選択図形を読み込めません。'+warning);
     if(!this.studio&&!this.regions)this.board.focus({preventScroll:true});
   }
@@ -238,7 +243,7 @@ class GeometryNodes {
   }
   get(id){return this.graph.nodes.find(n=>n.id===id);}
   id(){
-    let i=1;while(this.get('n'+i))i++;
+    let i=1;while(this.grouping.view.items.has('n'+i))i++;
     return 'n'+i;
   }
   notice(message){
@@ -263,7 +268,9 @@ class GeometryNodes {
     if(!this.graph.nodes.some(n=>n.type==='pathLayer'))this.regions=true;
     this.handles.loop=null;
     this.graph=JSON.parse(this.stack[this.cursor]);
-    this.rebuild();this.fit();
+    this.grouping.flatLayout.clear();
+    this.rebuild();
+    if(this.grouping.flat)this.arrange();else this.fit();
   }
   select(id,read=true){
     this.selected=id;
@@ -324,13 +331,24 @@ class GeometryNodes {
     this.pending=null;
     this.cards=new Map();
     this.stage.replaceChildren(this.links);
+    const view=this.grouping.prepare();
     const jump=this.find('#gn-jump');
-    jump.hidden=this.graph.nodes.length<9;
+    jump.hidden=this.graph.nodes.length<9&&!view.groups.size;
     jump.replaceChildren(new Option('ノードへ移動',''));
-    for(const n of this.graph.nodes){
+    if(view.groups.size){
+      const group=node('optgroup');group.label='グループを開く';
+      for(const g of view.groups.values()){
+        let title=g.title;
+        for(let id=view.parent.get(g.id);id;id=view.parent.get(id))title=view.groups.get(id).title+' › '+title;
+        group.append(new Option(title,g.id));
+      }
+      jump.append(group);
+    }
+    for(const [i,n] of this.graph.nodes.entries()){
       const info=nodeTypes[n.type];
-      jump.add(new Option((jump.options.length)+'　'+(n.title??info.label)+(n.type==='pathLayer'?' '+n.values.ink:''),n.id));
+      jump.add(new Option((i+1)+'　'+(n.title??info.label)+(n.type==='pathLayer'?' '+n.values.ink:''),n.id));
       const card=node('article','gn-card');
+      card.hidden=view.owner.get(n.id)!==n.id;
       card.dataset.id=n.id;card.dataset.type=n.type;card.dataset.kind=info.output??'end';
       const title=node('div','gn-head');
       const handle=button(info.label+' を拡大','gn-handle',info.label);
@@ -344,10 +362,11 @@ class GeometryNodes {
       if(n.type==='penPaths')curveRow(this,n,card);
       if(n.type==='snapshot')card.append(node('div','gn-field',n.shapes.length+' 図形のコピー'));
       this.stage.append(card);this.cards.set(n.id,card);
-      this.position(n);
+      this.position(view.items.get(n.id));
     }
+    this.grouping.render(renderSocket);
     this.displayMode();
-    this.select(this.get(this.selected)?this.selected:null,false);
+    this.select(this.studio||this.regions||view.entries.some(n=>n.id===this.selected)?this.selected:null,false);
     this.notice();this.refresh();this.edges();
     if(save)this.commit();
   }
@@ -420,7 +439,7 @@ class GeometryNodes {
       if(JSON.stringify(this.graph).length>graphLimits.bytes)throw Error('ノードの保存上限を超えました。');
       this.action('apply').disabled=false;
     }catch(e){
-      if(e.nodeId)this.cards.get(e.nodeId)?.classList.add('gn-invalid');
+      if(e.nodeId)this.cards.get(this.grouping.view.owner.get(e.nodeId))?.classList.add('gn-invalid');
       this.preview.replaceChildren();
       this.showError(e.message);stats.textContent='';this.readout();
     }
@@ -442,9 +461,9 @@ class GeometryNodes {
   }
   fit(auto=true){
     if(this.studio||this.regions)return;
-    if(auto&&this.graph.nodes.length>=20&&this.get(this.selected))return this.focusCard(this.get(this.selected));
+    if(auto&&!this.grouping.flat&&this.grouping.visible.length>=20&&this.get(this.selected))return this.focusCard(this.get(this.selected));
     let x=Infinity,y=Infinity,r=-Infinity,b=-Infinity;
-    for(const n of this.graph.nodes){
+    for(const n of this.grouping.visible){
       const c=this.cards.get(n.id);
       x=Math.min(x,n.x);y=Math.min(y,n.y);
       r=Math.max(r,n.x+c.offsetWidth);b=Math.max(b,n.y+c.offsetHeight);
@@ -464,7 +483,7 @@ class GeometryNodes {
     return {x:(clientX-box.left-this.tx)/this.zoom,y:(clientY-box.top-this.ty)/this.zoom};
   }
   socket(el){
-    return {id:el.closest('.gn-card').dataset.id,key:el.dataset.input,kind:el.dataset.kind,el};
+    return {id:el.dataset.node??el.closest('.gn-card').dataset.id,key:el.dataset.input,kind:el.dataset.kind,el};
   }
   anchor(el){
     const rect=el.getBoundingClientRect();
@@ -472,7 +491,7 @@ class GeometryNodes {
   }
   edges(cursor){
     this.links.replaceChildren();
-    const boxes=this.graph.nodes.map(n=>{
+    const boxes=this.grouping.visible.map(n=>{
       const card=this.cards.get(n.id);
       return {left:n.x,right:n.x+card.offsetWidth,top:n.y-16,bottom:n.y+card.offsetHeight+16};
     });
@@ -483,9 +502,7 @@ class GeometryNodes {
       path.setAttribute('d',wirePath(a,b,ghost?[]:boxes));
       this.links.append(path);
     };
-    for(const n of this.graph.nodes)for(const [key,source] of Object.entries(n.inputs)){
-      const out=this.cards.get(source).querySelector('[data-output]');
-      const input=this.cards.get(n.id).querySelector('[data-input="'+key+'"]');
+    for(const [out,input] of this.grouping.wires){
       wire(this.anchor(out),this.anchor(input),out.dataset.kind);
     }
     if(cursor&&this.pending){
@@ -522,9 +539,12 @@ class GeometryNodes {
     const card=e.target.closest('.gn-card');
     const port=e.target.closest('.gn-port');
     const id=card?.dataset.id;
+    if((e.shiftKey||e.ctrlKey||e.metaKey)&&card&&!port&&!e.target.closest('input,select')){
+      this.grouping.mark(id);e.preventDefault();return;
+    }
     this.select(id);
     if(!port&&e.target.closest('input,select,button:not(.gn-handle),label'))return;
-    const n=this.get(id);
+    const n=this.grouping.view.items.get(id);
     if(port){
       if(this.pending){this.choosePort(port);return;}
       this.choosePort(port);
@@ -569,6 +589,8 @@ class GeometryNodes {
     }
   }
   focusCard(n){
+    if(this.cards.get(n.id)?.hidden)this.grouping.go(this.grouping.view.parent.get(n.id));
+    n=this.grouping.view.items.get(n.id);
     this.select(n.id);
     const card=this.cards.get(n.id);
     this.zoom=Math.min(1.22,(this.board.clientWidth-42)/card.offsetWidth,(this.board.clientHeight-36)/card.offsetHeight);
@@ -577,13 +599,19 @@ class GeometryNodes {
     this.camera();this.edges();
   }
   arrange(){
-    const columns=new Map();
-    const depth=n=>{
-      if(!columns.has(n.id))columns.set(n.id,Math.max(0,...Object.values(n.inputs).map(id=>depth(this.get(id))+1)));
-      return columns.get(n.id);
+    // Contracting a valid DAG can create visual cycles across group boundaries.
+    const {entries,edges}=this.grouping.view;
+    const columns=new Map(),parents=new Map(entries.map(n=>[n.id,new Set()]));
+    for(const {from,to} of edges)if(from&&to)parents.get(to).add(from);
+    const depth=id=>{
+      if(!columns.has(id)){
+        columns.set(id,-1);
+        columns.set(id,Math.max(0,...[...parents.get(id)].map(p=>depth(p)+1)));
+      }
+      return columns.get(id);
     };
     const rows=[];
-    for(const n of this.graph.nodes)(rows[depth(n)]??=[]).push(n);
+    for(const n of entries)(rows[depth(n.id)]??=[]).push(n);
     for(const [i,col] of rows.entries()){
       let y=0;
       for(const n of col.sort((a,b)=>a.y-b.y)){
@@ -592,6 +620,7 @@ class GeometryNodes {
       }
       for(const n of col){n.y-=Math.round(y/2);this.position(n);}
     }
+    if(this.grouping.view.scope)this.rebuild(false);
     this.fit();this.commit();
   }
   add(type,copy){
@@ -613,13 +642,15 @@ class GeometryNodes {
       const overlaps=(a,b)=>Math.abs(a.x-b.x)<217&&a.y+height+18>b.y&&a.y<b.y+this.cards.get(b.id).offsetHeight+18;
       // Prefer free space beside the current selection, then below the graph.
       if(!copy&&this.get(this.selected)){
-        const prev=this.get(this.selected);n.x=prev.x+(socket?.key?-267:267);n.y=prev.y;
+        const prev=this.grouping.view.items.get(this.selected);n.x=prev.x+(socket?.key?-267:267);n.y=prev.y;
       }
-      while(this.graph.nodes.some(b=>overlaps(n,b)))n.y+=70;
+      while(this.grouping.visible.some(b=>overlaps(n,b)))n.y+=70;
     }
     n.x=clamp(n.x,-1e5,1e5);n.y=clamp(n.y,-1e5,1e5);
     let graph={...this.graph,nodes:[...this.graph.nodes,n]};
     try{
+      const scope=this.grouping.view.scope;
+      if(scope)graph=moveItems(graph,[id],scope);
       validateGraph(graph);
       if(socket?.key){
         graph=linkNodes(graph,id,socket.id,socket.key);
@@ -636,15 +667,17 @@ class GeometryNodes {
       this.graph=graph;
     }catch(e){this.notice(e.message);return;}
     this.selected=id;this.rebuild(!socket);
-    if(socket)this.arrange();else this.fit();
+    if(socket||this.grouping.flat)this.arrange();else this.fit();
   }
   remove(){
     if(!this.get(this.selected)||this.get(this.selected).type==='output')return;
+    if(this.graph.groups)this.graph=moveItems(this.graph,[this.selected],null);
     this.graph.nodes=this.graph.nodes.filter(n=>n.id!==this.selected);
     for(const n of this.graph.nodes)for(const key of Object.keys(n.inputs))if(n.inputs[key]===this.selected)delete n.inputs[key];
     this.rebuild();
   }
   togglePicker(show){
+    if(show)this.grouping.close();
     this.picker.hidden=!show;
     this.action('add').setAttribute('aria-expanded',String(show));
     if(!show)return;
@@ -676,7 +709,7 @@ class GeometryNodes {
     if(!groups.size)list.append(node('p','','一致するノードはありません。'));
   }
   load(graph){
-    this.graph=graph;this.selected=initialSelection(graph);
+    this.grouping.reset();this.graph=graph;this.selected=initialSelection(graph);
     this.studio=graph.nodes.some(n=>n.type==='portrait');
     this.find('.gn-portrait').replaceChildren();
     this.regions=this.graph.nodes.some(n=>n.type==='pathLayer')&&!this.studio;this.handles.reset();
@@ -711,6 +744,7 @@ class GeometryNodes {
     const key=e.key.toLowerCase();
     if(key==='escape'){
       e.preventDefault();
+      if(!this.grouping.panel.hidden)return this.grouping.close();
       if(this.handles.cancel())return;
       if(!this.picker.hidden)this.togglePicker(false);
       else if(this.drag)this.finish({pointerId:this.drag.id,clientX:0,clientY:0},true);
@@ -724,7 +758,9 @@ class GeometryNodes {
     if((e.ctrlKey||e.metaKey)&&['z','y'].includes(key)){
       e.preventDefault();this.history(key==='y'||e.shiftKey?1:-1);
     }else if(this.studio||this.regions)return;
-    else if(key==='backspace'||key==='delete'){
+    else if((e.ctrlKey||e.metaKey)&&key==='g'){
+      e.preventDefault();this.grouping.show();
+    }else if(key==='backspace'||key==='delete'){
       e.preventDefault();this.remove();
     }else if(e.shiftKey&&key==='a'){e.preventDefault();this.togglePicker(true);}
   }
@@ -750,6 +786,7 @@ class GeometryNodes {
     };
     for(const [name,action] of Object.entries(actions))this.action(name).onclick=action;
     this.find('#gn-jump').onchange=e=>{
+      if(this.grouping.view.groups.has(e.target.value))return this.grouping.go(e.target.value);
       const n=this.get(e.target.value);
       if(n)this.focusCard(n);
     };
@@ -764,6 +801,7 @@ class GeometryNodes {
     this.root.addEventListener('keydown',e=>this.key(e));
     this.root.addEventListener('keyup',e=>e.stopPropagation());
     this.root.addEventListener('pointerdown',e=>{
+      if(!e.target.closest('.gn-group-panel,[data-do=groups],[data-do=manage]'))this.grouping.close();
       if(!e.target.closest('.gn-picker,[data-do=add]'))this.togglePicker(false);
     });
     this.root.addEventListener('close',()=>{this.togglePicker(false);this.drag=null;this.preview.replaceChildren();});
