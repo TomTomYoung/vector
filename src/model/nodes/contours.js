@@ -1,8 +1,19 @@
 // Exact renderer-generated path commands accompany sampled points. Arrays
 // loaded from JSON have no entries here, so they can only render as polygons.
-const curves=new WeakMap(),masks=new WeakMap();
+const curves=new WeakMap(),masks=new WeakMap(),rings=new WeakMap();
+export const ringsOf=points=>rings.get(points);
+export const rememberRings=(points,data)=>rings.set(points,data);
 export function rememberCurve(points,segments,closed){
   curves.set(points,{segments,closed});
+}
+export const segmentsOf=points=>curves.get(points)?.segments;
+export function withMask(points,clip){
+  // The same geometry can feed masked and unmasked branches.
+  const out=points.slice();
+  if(curves.has(points))curves.set(out,curves.get(points));
+  if(rings.has(points))rings.set(out,rings.get(points));
+  setMask(out,clip);
+  return out;
 }
 export const maskOf=points=>masks.get(points);
 export const setMask=(points,mask)=>masks.set(points,mask);
@@ -20,6 +31,7 @@ export function mapContours(list,fn,affine=false){
   const clips=new Map();
   function mapped(points){
     const out=points.map(fn);
+    if(rings.has(points))rings.set(out,rings.get(points));
     const curve=affine&&curves.get(points);
     if(curve)rememberCurve(out,curve.segments.map(segment=>segment.map(fn)),curve.closed);
     return out;

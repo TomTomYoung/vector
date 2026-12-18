@@ -1,3 +1,6 @@
+import {drawingExamples,drawingExample} from './nodes/drawingExamples.js';
+import {ringsOf} from './nodes/contours.js';
+import {drawingNodes,checkLoops,checkStrokes} from './nodes/drawing.js';
 // A graph is a versioned value, never executable source. Input links are indexed
 // by destination socket, so two wires cannot compete for a single input.
 import {convexHull, triangulatePolygon, intersectConvexPolygons} from './polygons.js';
@@ -76,7 +79,7 @@ export const nodeTypes={
   }),
   length:numeric('点の数',{points},p=>p.points.length),
   ...generators,...pointNodes,...modifiers,...regions,...parameters,...constructionNodes,...fractals,...formulas,...seriesNodes,...fields,
-  ...distributions,...effects,...illustration,
+  ...distributions,...effects,...drawingNodes,...illustration,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 
@@ -98,12 +101,13 @@ function validPoint(p){
 }
 function checkShapes(shapes){
   assert(Array.isArray(shapes)&&shapes.length>0&&shapes.length<=graphLimits.shapes,'図形数は1〜1024個です。');
-  let total=0;
+  let total=0,ordinary=0;
   for(const s of shapes){
     assert(record(s)&&Array.isArray(s.points)&&typeof s.closed==='boolean'&&s.points.length>=(s.closed?3:2),'輪郭を作る点が足りません。');
     total+=s.points.length;
+    if(!ringsOf(s.points))ordinary+=s.points.length;
     const paint=v=>v==='none'||validField({kind:'color'},v);
-    assert(total<=graphLimits.vertices&&s.points.every(validPoint),'座標範囲または頂点数の上限を超えました。');
+    assert(total<=graphLimits.compound&&ordinary<=graphLimits.vertices&&s.points.every(validPoint),'座標範囲または頂点数の上限を超えました。');
     assert(paint(s.stroke)&&(paint(s.fill)||validShade(s.fill))&&
       (s.strokeOpacity===undefined||Number.isFinite(s.strokeOpacity)&&s.strokeOpacity>=0&&s.strokeOpacity<=1)&&Number.isFinite(s.width)&&s.width>=0&&s.width<=1000&&Number.isFinite(s.opacity)&&s.opacity>=0&&s.opacity<=1,'線・塗りの設定が不正です。');
   }
@@ -112,10 +116,13 @@ function checkShapes(shapes){
 export function createNode(type,id,x,y,overrides={},inputs={}){
   const values={};
   for(const [key,f] of Object.entries(spec(type).fields))if(f.value!==undefined)values[key]=f.value;
-  return {id,type,x,y,values:{...values,...overrides},inputs:{...inputs}};
+  const n={id,type,x,y,values:{...values,...overrides},inputs:{...inputs}};
+  if(type==='penPaths')n.strokes=[[200,350,260,65,470,460,590,230]];
+  if(type==='pathLayer')n.loops=[[-110,-90,110,-90,110,90,-110,90],[-54,-40,54,-40,54,40,-54,40]];
+  return n;
 }
 export function validateGraph(graph){
-  assert(record(graph)&&graph.version===1&&Array.isArray(graph.nodes)&&graph.nodes.length>=1&&graph.nodes.length<=graphLimits.nodes,'版1のノードデータを指定してください（上限64個）。');
+  assert(record(graph)&&graph.version===1&&Array.isArray(graph.nodes)&&graph.nodes.length>=1&&graph.nodes.length<=graphLimits.nodes,'版1のノードデータを指定してください（上限128個）。');
   const nodes=new Map();
   for(const n of graph.nodes){
     assert(record(n)&&typeof n.id==='string'&&/^[a-zA-Z][\w-]{0,39}$/.test(n.id)&&!nodes.has(n.id),'ノードIDが不正か重複しています。');
@@ -124,6 +131,9 @@ export function validateGraph(graph){
     for(const key of Object.keys(n.values))assert(Object.hasOwn(fields,key)&&fields[key].value!==undefined,'未対応の設定です。');
     for(const [key,f] of Object.entries(fields))if(f.value!==undefined)checkValue(f,n.values[key]);
     if(n.type==='snapshot')checkShapes(n.shapes);
+    assert(n.title===undefined||typeof n.title==='string'&&n.title.length<=60,'見出しが長すぎます。');
+    if(n.type==='pathLayer')checkLoops(n.loops);
+    if(n.type==='penPaths')checkStrokes(n.strokes);
     nodes.set(n.id,n);
   }
   const outputs=graph.nodes.filter(n=>n.type==='output');
@@ -160,7 +170,7 @@ export function linkNodes(graph,source,destination,key){
 function evaluateFrom(graph,id){
   const {nodes,output}=validateGraph(graph);
   const cache=new Map();
-  let work=0;
+  let work=0,compound=false;
   function evaluate(n){
     if(cache.has(n.id))return cache.get(n.id);
     const {fields,output,run,label}=spec(n.type);
@@ -183,8 +193,11 @@ function evaluateFrom(graph,id){
       }else if(output==='points'){
         assert(result.length&&result.length<=graphLimits.vertices&&result.every(validPoint),'点群の範囲か個数を確認してください。');
         work+=result.length;
-      }else work+=checkShapes(result);
-      assert(work<=graphLimits.work,'計算量の上限を超えました。分割数や複製数を減らしてください。');
+      }else{
+        work+=checkShapes(result);
+        if(n.type==='pathLayer')compound=true;
+      }
+      assert(work<=graphLimits.work*(compound?3:1),'計算量の上限を超えました。分割数や複製数を減らしてください。');
       cache.set(n.id,result);
       return result;
     }catch(error){
@@ -210,8 +223,9 @@ export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},
   const x=paper.x+paper.width/2,y=paper.y+paper.height/2;
   const r=Math.max(1,Math.min(5000,paper.width,paper.height)/3);
   const nodes=[];
-  const add=(...args)=>nodes.push(createNode(...args));
-  if(Object.hasOwn(portraits,name))portraitExample(name,add,x,y,paper.width,paper.height);
+  const add=(...args)=>{const n=createNode(...args);nodes.push(n);return n;};
+  if(Object.hasOwn(drawingExamples,name))drawingExample(name,add,x,y,paper.width,paper.height);
+  else if(Object.hasOwn(portraits,name))portraitExample(name,add,x,y,paper.width,paper.height);
   else if(name==='flower'){
     add('ellipse','petal',0,0,{x,y,rx:r*.48,ry:r*.135});
     add('circlePoints','ring',0,242,{x,y,radius:r*.54,count:18});

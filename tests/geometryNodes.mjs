@@ -230,4 +230,45 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     click('[data-view=side]');action('apply');await tick();
     assert(output()===g&&g.querySelectorAll('clipPath').length===1,'in-place');
   });
+  await check('Ordinary curves drive a complete drawing and their handles commit a single undo step',async()=>{
+    await start();click('#nodes-btn');preset('blueInk');
+    assert(!q('[data-type=portrait]')&&!q('[data-type=eyes]')&&q('[data-type=curveFace]'),'generic graph');
+    assert(doc.querySelectorAll('.gn-paper clipPath').length===2,'both clipped eyes');
+    const jump=q('#gn-jump');jump.value='outline';jump.dispatchEvent(new w.Event('change'));
+    action('pins');
+    const svg=q('.gn-paper svg'),pin=q('.gn-handles circle[data-handle="2"]');
+    const before=pin.getAttribute('cx'),r=pin.getBoundingClientRect();
+    function pointer(target,name,x){target.dispatchEvent(new w.PointerEvent(name,{pointerId:137,button:0,clientX:x,clientY:r.y+r.height/2,bubbles:true}));}
+    const x=r.x+r.width/2;pointer(pin,'pointerdown',x);pointer(svg,'pointermove',x+16);pointer(svg,'pointerup',x+16);
+    assert(q('.gn-handles circle[data-handle="2"]').getAttribute('cx')!==before,'point moved');
+    action('undo');
+    assert(q('.gn-handles circle[data-handle="2"]').getAttribute('cx')===before,'point restored');
+    action('apply');await tick();
+    assert(!output().querySelector('image,.gn-handles')&&output().querySelectorAll(':scope > path').length===263,'clean export');
+  });
+  await check('Image import traces colors locally, preserves holes, edits the source and reopens the saved graph',async()=>{
+    await start();click('#nodes-btn');action('trace');
+    const trace=q('.gn-trace'),image=doc.createElement('canvas');
+    image.width=80;image.height=64;
+    const ctx=image.getContext('2d');ctx.fillStyle='#1133cc';ctx.fillRect(0,0,80,64);ctx.clearRect(10,15,15,13);
+    ctx.fillStyle='#ee9966';ctx.fillRect(35,5,32,52);
+    const blob=await new Promise(done=>image.toBlob(done));
+    const dt=new w.DataTransfer();dt.items.add(new w.File([blob],'test.png',{type:'image/png'}));
+    const input=trace.querySelector('input[type=file]');
+    input.files=dt.files;input.dispatchEvent(new w.Event('change'));
+    const button=trace.querySelector('button[type=submit]');
+    for(let i=0;i<250&&button.disabled;i++)await new Promise(r=>setTimeout(r,20));
+    assert(!button.disabled,'bitmap loaded');
+    button.click();
+    for(let i=0;i<400&&trace.open&&button.disabled;i++)await new Promise(r=>setTimeout(r,20));
+    assert(!trace.open,trace.querySelector('output').textContent);
+    assert(doc.querySelectorAll('.gn-swatches button').length===2,'two colors');
+    const ink=q('#gn-region-ink');ink.value='#008877';ink.dispatchEvent(new w.Event('change'));
+    action('apply');await tick();
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    assert(output().querySelector('path[fill="#008877"][fill-rule=evenodd]'),'color and winding rule');
+    assert(!output().querySelector('image')&&graph().nodes[0].loops.length===3,'all holes and no bitmap');
+    w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    assert(q('#gn-region-ink').value==='#008877','saved ink');action('cancel');
+  });
 }

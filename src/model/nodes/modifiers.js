@@ -66,7 +66,7 @@ export const modifiers={
     const reflected=mapGeometry(p.geometry,v=>{
       const x=v.x-p.x,y=v.y-p.y;
       return pt(p.x+c*x+s*y,p.y+s*x-c*y);
-    });
+    },true);
     return p.original==='keep'?[...p.geometry,...reflected]:reflected;
   }),
   shear:repeat('せん断',{geometry,kx:number('横の傾き',.35),ky:number('縦の傾き',0)},p=>

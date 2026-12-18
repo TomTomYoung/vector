@@ -42,7 +42,7 @@ for(const [type,s] of Object.entries(nodeTypes)){
 test('Every example reopens with the same contours at a nonzero page origin',()=>{
   const expected={flower:18,mesh:85,stars:30,seeds:180,glass:50,wave:22,wheels:2,threads:79,tunnel:28,daisies:56,gauges:21,
     pulse:288,bubbles:374,signal:95,tapes:9,weights:10,lace:121,prism:24,butterfly:1000,crystal:243,fern:960,tree:511,labyrinth:255,net:159,
-    portrait:963,headFront:330,headTurn:343,headSide:290};
+    blueInk:263,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};
   for(const name of ['flower','mesh','stars',...Object.keys(extraExamples)]){
     const g=exampleGraph(name,{x:-220,y:100,width:800,height:600});
     const {shapes}=evaluateGraph(g);
