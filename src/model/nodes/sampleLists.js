@@ -2,6 +2,7 @@ import {assert,category,geometry,port,number} from './kit.js';
 import {sweep} from './lines.js';
 
 export const sampleDefaults={
+  keyframes:[0,0,1,1,2,0],
   numberList:[0,2,5,8,10,8,6,3,0],
   colorList:['#22396d','#326fc5','#65dfeb']
 };
@@ -10,6 +11,8 @@ export function checkSamples(type,values){
     v=>Number.isFinite(v)&&Math.abs(v)<=1e6;
   assert(Array.isArray(values)&&values.length>=2&&values.length<=256&&values.every(valid),
     '標本には有効な値を2〜256個指定してください。');
+  if(type==='keyframes')assert(values.length>=4&&values.length%2===0&&
+    values.every((v,i)=>i%2||i===0||v>values[i-2]),'2〜128個のキーを、同じ時刻を避けて秒の昇順で指定してください。');
 }
 const categoryName='標本と筆圧';
 export const sampleNodes={

@@ -221,7 +221,9 @@ function paths(p,n){
       const segment=[pt(a[i],a[i+1]),pt(a[i+2],a[i+3]),pt(a[i+4],a[i+5])];
       segments.push(segment);
       const curve=[points.at(-1),...segment];
-      for(let j=1;j<=p.steps;j++)points.push(split(curve,j/p.steps)[0][3]);
+      // Keep coincident endpoints exact even when subdivision rounds a coordinate.
+      for(let j=1;j<p.steps;j++)points.push(split(curve,j/p.steps)[0][3]);
+      points.push(segment[2]);
     }
     const closed=p.form==='closed';
     if(closed&&points[0].x===points.at(-1).x&&points[0].y===points.at(-1).y)points.pop();

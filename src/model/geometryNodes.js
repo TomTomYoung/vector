@@ -1,3 +1,4 @@
+import {motionNodes,checkTimeline} from './nodes/motion.js';
 import {inkLightNodes} from './nodes/inkLight.js';
 import {paintNodes} from './nodes/paintNodes.js';
 import {surfaceNodes} from './nodes/surfaces.js';
@@ -41,6 +42,7 @@ import {validShade} from './nodes/portrait/brush.js';
 import {parameters} from './nodes/parameters.js';
 
 export const nodeTypes={
+  ...motionNodes,
   snapshot:source('選択図形',{},(_,n)=>n.shapes,'開いた時点の選択図形のコピーです。元の図形を変更しても保持されます。'),
   rectangle:source('長方形',{...center,w:positive('幅',140),h:positive('高さ',90)},({x,y,w,h})=>
     [shape([pt(x-w/2,y-h/2),pt(x+w/2,y-h/2),pt(x+w/2,y+h/2),pt(x-w/2,y+h/2)])]),
@@ -137,7 +139,8 @@ export function createNode(type,id,x,y,overrides={},inputs={}){
   return n;
 }
 export function validateGraph(graph){
-  assert(record(graph)&&graph.version===1&&Array.isArray(graph.nodes)&&graph.nodes.length>=1&&graph.nodes.length<=graphLimits.nodes,'版1のノードデータを指定してください（上限128個）。');
+  assert(record(graph)&&graph.version===1&&Array.isArray(graph.nodes)&&graph.nodes.length>=1&&graph.nodes.length<=graphLimits.nodes,'版1のノードデータを指定してください（上限256個）。');
+  if(graph.timeline!==undefined)checkTimeline(graph.timeline);
   const nodes=new Map();
   for(const n of graph.nodes){
     assert(record(n)&&typeof n.id==='string'&&/^[a-zA-Z][\w-]{0,39}$/.test(n.id)&&!nodes.has(n.id),'ノードIDが不正か重複しています。');
@@ -184,8 +187,10 @@ export function linkNodes(graph,source,destination,key){
   validateGraph(next);
   return next;
 }
-function evaluateFrom(graph,id){
-  const {nodes,output}=validateGraph(graph);
+function evaluateFrom(graph,id,clock={},plan=validateGraph(graph),previous){
+  const {nodes,output}=plan;
+  const time=clock.time??graph.timeline?.time??0,mic=clock.mic;
+  assert(Number.isFinite(time)&&Math.abs(time)<=1e6&&(mic==null||Number.isFinite(mic)&&mic>=0&&mic<=1),'時刻または音量が不正です。');
   const cache=new Map();
   let work=0,compound=false;
   function evaluate(n){
@@ -199,7 +204,17 @@ function evaluateFrom(graph,id){
           if(f.kind==='number'||f.kind==='color')checkValue(f,args[key]);
         }else assert(f.value!==undefined,f.label+' を接続してください。');
       }
-      const result=run(args,n);
+      // Reuse results only inside a fixed, private graph snapshot. Inputs to a
+      // cached branch have already incurred their costs for this frame.
+      const old=previous?.get(n.id),startWork=work;
+      if(old&&n.type!=='time'&&n.type!=='inputLevel'&&Object.keys(n.inputs).every(k=>args[k]===old.args[k])){
+        if(n.type==='pathLayer')compound=true;
+        work+=old.cost;
+        assert(work<=graphLimits.work*(compound?3:1),'計算量の上限を超えました。分割数や複製数を減らしてください。');
+        cache.set(n.id,old.result);
+        return old.result;
+      }
+      const result=run(args,n,{time,mic});
       if(output==='number')assert(Number.isFinite(result),'計算結果が大きすぎます。');
       else if(output==='color')checkValue({kind:'color',label},result);
       else if(output==='colors'){
@@ -239,6 +254,7 @@ function evaluateFrom(graph,id){
         if(n.type==='pathLayer')compound=true;
       }
       assert(work<=graphLimits.work*(compound?3:1),'計算量の上限を超えました。分割数や複製数を減らしてください。');
+      previous?.set(n.id,{args,result,cost:work-startWork});
       cache.set(n.id,result);
       return result;
     }catch(error){
@@ -251,13 +267,23 @@ function evaluateFrom(graph,id){
   return {value:evaluate(start),results:cache};
 }
 
-export function evaluateNode(graph,id){
-  return evaluateFrom(graph,id).value;
+export function evaluateNode(graph,id,clock){
+  return evaluateFrom(graph,id,clock).value;
 }
 
-export function evaluateGraph(graph){
-  const {value,results}=evaluateFrom(graph);
+export function evaluateGraph(graph,clock){
+  const {value,results}=evaluateFrom(graph,undefined,clock);
   return {shapes:value,results};
+}
+
+// The editor creates a new evaluator after any graph edit. Consumers treat the
+// returned shapes and results as immutable while the animation is running.
+export function frameEvaluator(source){
+  const graph=parseGraph(JSON.stringify(source)),plan=validateGraph(graph),previous=new Map();
+  return clock=>{
+    const {value,results}=evaluateFrom(graph,undefined,clock,plan,previous);
+    return {shapes:value,results};
+  };
 }
 
 export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},shapes){

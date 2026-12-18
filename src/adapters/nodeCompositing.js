@@ -69,6 +69,7 @@ export function layerTargets(shapes,root,defs,render){
     let parent=stack.at(-1)?.group??root;
     for(;i<frames.length;i++){
       const frame=frames[i],group=append(parent,'g');
+      if(frame.matrix)group.setAttribute('transform','matrix('+frame.matrix.join(' ')+')');
       if(frame.mask)attachMask(group,defs,region??=extent(shapes),frame.mask,render);
       if(frame.isolate)group.style.isolation='isolate';
       if(frame.blend){
