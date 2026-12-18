@@ -2,8 +2,12 @@
 // loaded from JSON have no entries here, so they can only render as polygons.
 // A variable-width stroke is one outline. An ink sample belongs to the pair
 // of opposite points at each station. Never attach renderer data to saved JSON.
+// These ordered wrappers are created only by the evaluator. A Symbol keeps
+// arbitrary JSON properties from influencing SVG attributes or filter values.
+export const wrappers=Symbol('node drawing layers');
 const bands=new WeakMap();
-export function rememberBands(points,fill,colors){bands.set(points,{fill,colors});}
+export function rememberBands(points,fill,colors,alpha){bands.set(points,{fill,colors,alpha});}
+export function bandAlphaOf(s){return bandsOf(s)?bands.get(s.points).alpha:null;}
 export function bandsOf(s){
   const data=bands.get(s.points);
   return data&&data.fill===s.fill?data.colors:null;
@@ -37,7 +41,7 @@ export function vectorPath(points){
 // Bezier control points commute with affine maps. For warps, use the same
 // sampled approximation as the rest of the geometry pipeline.
 export function mapContours(list,fn,affine=false){
-  const clips=new Map();
+  const clips=new Map(),frames=new Map();
   function mapped(points){
     const out=points.map(fn);
     if(rings.has(points))rings.set(out,rings.get(points));
@@ -53,6 +57,16 @@ export function mapContours(list,fn,affine=false){
       if(!clips.has(clip))clips.set(clip,mapped(clip));
       setMask(points,clips.get(clip));
     }
-    return {...shape,points};
+    const result={...shape,points};
+    if(shape[wrappers])result[wrappers]=shape[wrappers].map(frame=>{
+      if(!frame.mask)return frame;
+      if(!frames.has(frame)){
+        const [source,...steps]=frame.mask;
+        const mask=[{...source,geometry:mapContours(source.geometry,fn,affine)},...steps];
+        frames.set(frame,{...frame,mask});
+      }
+      return frames.get(frame);
+    });
+    return result;
   });
 }

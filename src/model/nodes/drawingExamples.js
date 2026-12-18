@@ -1,7 +1,9 @@
+import {inkExample,inkExamples} from './inkExamples.js';
 // Sample drawings are recipes, not node types. This module only assembles
 // editable input values and wires; none of it is used to evaluate a saved graph.
-export const drawingExamples={inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
+export const drawingExamples={...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
 export function drawingExample(name,add,cx,cy,width,height){
+  if(Object.hasOwn(inkExamples,name))return inkExample(name,add,cx,cy,width,height,drawingExample);
   if(name==='inkWave')return inkWave(add,cx,cy,width,height);
   const study=name==='inkEye',close=study||name==='irisStudy',strip=name==='silkStudy';
   const s=.9*Math.min(width/(close?150:strip?290:560),height/(close?125:strip?460:800));

@@ -6,6 +6,11 @@ function normalize(s){
   return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 }
 const aliases={
+  lineBundle:'毛束 平行線 二重線 収束 拡散',wobbleLine:'ノイズ ランダム ぶれ',dryInk:'掠れ かすれ インク',
+  fadeStroke:'線内 透明度 不透明度 アルファ',tintStroke:'筆圧 線内 グラデーション アルファ',breakLine:'途切れ 分割 欠落',
+  blendLayers:'レイヤー ブレンド',alphaMask:'アルファマスク',lumaMask:'輝度マスク',rangeMask:'色域マスク',
+  morphMask:'膨張 収縮 拡張',insertStop:'多点グラデーション 停止点',rampOpacity:'アルファ 透明度',
+
   solidColor:'色定数 基準色 共有 パレット',palette3:'パレット 配色',rampColor:'色 補間',rampColors:'色列 数列 カラーランプ',
   blendColor:'混色 ブレンド 合成',adjustColor:'HSV 補色 色相回転',colorChannel:'RGB HSV 分解',colorDistance:'色差',
   pressure:'筆圧 入り 抜き 太さ 線幅',variableStroke:'筆圧 太さ 線幅 可変幅',sideStroke:'筆圧 非対称 線幅',
@@ -34,7 +39,7 @@ const aliases={
 const catalogue=Object.entries(nodeTypes).filter(([,s])=>s.output).map(([type,spec])=>{
   const terms=[type,spec.label,spec.category,aliases[type]??''];
   for(const field of Object.values(spec.fields)){
-    if(['series','palette','colors'].includes(field.kind))terms.push(typeNames[field.kind]);
+    if(['series','palette','colors','mask'].includes(field.kind))terms.push(typeNames[field.kind]);
     if(field.options)terms.push(...Object.values(field.options));
   }
   return {type,spec,index:normalize(terms.join(' '))};

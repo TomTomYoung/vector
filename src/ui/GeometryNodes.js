@@ -56,13 +56,15 @@ function initialSelection(graph){
 }
 const chromatic=kind=>['color','colors','palette'].includes(kind);
 function colorPreview(element,kind,value,compact=false){
-  const stops=kind==='palette'?value.map(s=>s.color+' '+s.at*100+'%'):kind==='color'?[value]:
+  const stops=kind==='palette'?value.map(s=>s.color+Math.round(s.alpha*255).toString(16).padStart(2,'0')+' '+s.at*100+'%'):kind==='color'?[value]:
     Array.from({length:Math.min(48,value.length)},(_,i)=>value[Math.round((value.length-1)*i/Math.max(1,Math.min(48,value.length)-1))]);
   const swatch=node('span',kind==='color'?'gn-swatch gn-solid':'gn-swatch');
-  swatch.style.background=stops.length===1?stops[0]:'linear-gradient(to right,'+stops.join(',')+')';
+  const ramp=stops.length===1?stops[0]:'linear-gradient(to right,'+stops.join(',')+')';
+  if(kind==='palette')swatch.style.backgroundImage=ramp+',repeating-conic-gradient(#dae1ec 0 25%,#fff 0 50%)';
+  else swatch.style.background=ramp;
   const summary=kind==='color'?value:kind==='palette'?value.map(s=>s.color).join(' · '):value.length+' 色';
   element.title=summary;
-  if(!compact||kind==='color')element.append(document.createTextNode(summary));
+  if(!compact||kind==='color')element.append(document.createTextNode(kind==='palette'?value.length+' 色':summary));
   element.append(swatch);
 }
 function previewSeries(status,label,values){
@@ -132,13 +134,14 @@ const layout=`
           <button data-filter="color" data-kind="color">色</button>
           <button data-filter="palette" data-kind="palette">パレット</button>
           <button data-filter="colors" data-kind="colors">色列</button>
+          <button data-filter="mask" data-kind="mask">マスク</button>
           <button data-filter="portrait" data-kind="portrait">人物</button>
           <span class="gn-match" role="status"></span>
         </div>
         <div class="gn-list"></div>
       </div>
       <footer class="gn-footer">
-        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="color">色</span><span data-kind="palette">パレット</span><span data-kind="colors">色列</span><span data-kind="portrait">人物</span>
+        <span data-kind="geometry">図形</span><span data-kind="points">点群</span><span data-kind="number">数値</span><span data-kind="series">数列</span><span data-kind="color">色</span><span data-kind="palette">パレット</span><span data-kind="colors">色列</span><span data-kind="mask">マスク</span><span data-kind="portrait">人物</span>
         <span class="gn-guide" role="status"></span>
       </footer>
     </section>
@@ -190,6 +193,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
+      ['線束とレイヤー',['inkThreads','inkVeil','inkShine']],
       ['筆圧と配色',['inkWave','inkEye']],
       ['汎用ノードで描く',['blueInk','irisStudy','silkStudy']],
       ['数列と曲線',['pulse','bubbles','signal','tapes','weights']],
@@ -390,13 +394,14 @@ class GeometryNodes {
     const status=this.find('.gn-result'),selected=this.get(this.selected);
     status.hidden=true;status.title='';
     const kind=selected&&nodeTypes[selected.type].output;
-    if(kind!=='number'&&kind!=='series'&&!chromatic(kind))return;
+    if(kind!=='number'&&kind!=='series'&&kind!=='mask'&&!chromatic(kind))return;
     status.dataset.kind=kind;
     const label=nodeTypes[selected.type].label;
     try{
       if(this.find('.gn-card :invalid'))return;
       const v=results?.get(selected.id)??evaluateNode(this.graph,selected.id);
-      if(chromatic(kind)){
+      if(kind==='mask')status.textContent=label+'　素材 '+v[0].geometry.length+' 図形・加工 '+(v.length-1)+' 回';
+      else if(chromatic(kind)){
         status.textContent=label+'　';colorPreview(status,kind,v);
       }else if(kind==='series')previewSeries(status,label,v);
       else status.textContent=label+' ＝ '+Number(v.toPrecision(10));
@@ -414,14 +419,14 @@ class GeometryNodes {
       if(!shapes.some(s=>(s.width>0&&s.stroke!=='none')||(s.opacity>0&&s.fill!=='none')))
         throw Error('線と塗りが両方とも非表示です。');
       this.evaluated=results;
-      const group=renderContours(shapes);
-      this.preview.replaceChildren(group);
-      if(this.regions){
-        const owners=new Map();
-        for(const n of this.graph.nodes)if(n.type==='pathLayer'&&results.has(n.id))owners.set(results.get(n.id)[0],n.id);
-        const drawn=group.querySelectorAll(':scope > path');
-        shapes.forEach((shape,i)=>{if(owners.has(shape))drawn[i].dataset.source=owners.get(shape);});
+      const owners=new Map();
+      if(this.regions)for(const n of this.graph.nodes){
+        if(n.type==='pathLayer'&&results.has(n.id))owners.set(results.get(n.id)[0].points,n.id);
       }
+      const group=renderContours(shapes,this.regions?(shape,path)=>{
+        if(owners.has(shape.points))path.dataset.source=owners.get(shape.points);
+      }:undefined);
+      this.preview.replaceChildren(group);
       const paper=this.action('paper').getAttribute('aria-pressed')==='true';
       const box=paper?this.paper:this.preview.getBBox();
       const pad=paper?0:Math.max(1,Math.max(box.width,box.height)*(this.studio ? .025 : .09),...shapes.map(s=>s.width));

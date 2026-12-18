@@ -230,6 +230,74 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     click('[data-view=side]');action('apply');await tick();
     assert(output()===g&&g.querySelectorAll('clipPath').length===1,'in-place');
   });
+  await check('Masks and blending operate on the rendered layer, including translucent pixels',async()=>{
+    const {renderContours}=await import('../src/adapters/nodeArtwork.js');
+    const {nodeTypes,createNode}=await import('../src/model/geometryNodes.js');
+    const run=(type,params)=>nodeTypes[type].run({...createNode(type,'temp',0,0).values,...params});
+    const rect=(x,w,fill,opacity=100)=>run('paint',{geometry:run('rectangle',{x,y:16,w,h:22}),fill,width:0,opacity});
+    const pixels=async(shapes,zoom=1)=>{
+      const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('width',96*zoom);svg.setAttribute('height',32*zoom);svg.setAttribute('viewBox','0 0 96 32');
+      svg.append(renderContours(shapes));
+      const image=new w.Image();
+      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new w.XMLSerializer().serializeToString(svg));
+      await image.decode();
+      const surface=doc.createElement('canvas');
+      surface.width=image.width;surface.height=image.height;
+      const ctx=surface.getContext('2d');
+      ctx.drawImage(image,0,0);
+      const data=ctx.getImageData(0,16*zoom,image.width,1).data;
+      return x=>data.slice(x*4,x*4+4);
+    };
+    const white=rect(48,94,'#ffffff');
+    const colors=[...rect(20,20,'#ff0000',50),...rect(50,20,'#0000ff'),...rect(80,20,'#ffffff')];
+    const alpha=run('alphaMask',{geometry:colors});
+    const maskPixels=mask=>pixels(run('applyMask',{geometry:[...white,...white],mask}));
+    let p=await maskPixels(alpha);
+    assert(Math.abs(p(20)[3]-128)<=2&&p(50)[3]===255&&p(35)[3]===0,'alpha once per group '+p(20));
+    p=await maskPixels(run('invertMask',{mask:alpha}));
+    assert(p(35)[3]===255&&p(50)[3]===0,'outside inverse '+p(35));
+    p=await maskPixels(run('rangeMask',{geometry:colors,ink:'#fc0000',tolerance:4}));
+    assert(Math.abs(p(20)[3]-128)<=3&&!p(50)[3]&&!p(80)[3]&&!p(35)[3],'RGB selection '+p(20)+' / '+p(50));
+    p=await maskPixels(run('lumaMask',{geometry:colors}));
+    assert(Math.abs(p(20)[3]-27)<4&&Math.abs(p(50)[3]-18)<4&&p(80)[3]===255,'luminance '+p(20)+' / '+p(50));
+    p=await maskPixels(run('morphMask',{mask:alpha,radius:4}));
+    assert(p(38)[3]===255&&p(35)[3]===0,'dilate');
+    p=await maskPixels(run('morphMask',{mask:alpha,radius:4,mode:'erode'}));
+    assert(!p(41)[3]&&p(45)[3]===255,'erode');
+    p=await maskPixels(run('blurMask',{mask:alpha,sigma:3}));
+    assert(p(38)[3]>0&&p(38)[3]<p(42)[3]&&p(42)[3]<255,'soft edge');
+    const a=rect(30,48,'#ff0000'),b=rect(60,48,'#0000ff');
+    p=await pixels(run('blendLayers',{a,b:[...b,...b],mode:'screen',amount:50}));
+    assert(p(20)[2]===0&&p(42)[0]===255&&Math.abs(p(42)[2]-128)<2&&Math.abs(p(65)[3]-128)<2,'screen '+p(42));
+    const line={points:[{x:2,y:16},{x:94,y:16}],closed:false};
+    for(const zoom of [1,5]){
+      const widths=new Array(47).fill(12);
+      p=await pixels(run('fadeStroke',{geometry:[line],ink:'#1a237e',alpha:[.2,.8],widths}),zoom);
+      for(let x=3*zoom;x<93*zoom;x++){
+        const expected=(.2+.6*((x+.5)/zoom-2)/92)*255;
+        assert(Math.abs(p(x)[3]-expected)<5,'joint at '+zoom+'× x='+x+' alpha='+p(x)[3]+' expected='+expected);
+      }
+    }
+  });
+  await check('Masked layers, stops and line bundles remain editable after SVG export',async()=>{
+    await start();click('#nodes-btn');preset('inkVeil');
+    edit('screen-amount',47);action('apply');await tick();
+    const reopen=()=>{
+      w.DrawingDocument.open(w.DrawingDocument.serialize());
+      w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    };
+    reopen();
+    const mix=output().querySelector('g[opacity="0.47"]');
+    assert(mix?.style.mixBlendMode==='screen'&&output().querySelector('mask')&&output().querySelector('feGaussianBlur'),'saved mask and blend');
+    assert(output().querySelector('linearGradient').children.length===5,'five stops');
+    assert(q('#gn-val-screen-amount').value==='47'&&q('[data-id=eclipse]'),'graph and group');
+    preset('inkThreads');edit('threads-copies',5);action('apply');await tick();
+    reopen();
+    assert(q('#gn-val-threads-copies').value==='5'&&output().querySelectorAll('mask').length===5,'five independent strands');
+    preset('inkShine');assert(doc.querySelectorAll('.gn-paper mask').length===6,'mask plus five variable opacity strokes');
+    action('cancel');
+  });
   await check('Stroke pressure, palette stops and along-path gradients survive editing and SVG reload',async()=>{
     await start();click('#nodes-btn');preset('inkWave');
     const outer=()=>q('.gn-paper clipPath path').getAttribute('d');

@@ -1,4 +1,6 @@
-import {colorNodes} from './nodes/colors.js';
+import {textureNodes} from './nodes/strokeTexture.js';
+import {layerNodes,checkLayers} from './nodes/layers.js';
+import {colorNodes,gradientNodes} from './nodes/colors.js';
 import {lineNodes} from './nodes/lines.js';
 import {indexGroups} from './nodeGroups.js';
 import {drawingExamples,drawingExample} from './nodes/drawingExamples.js';
@@ -82,7 +84,7 @@ export const nodeTypes={
   }),
   length:numeric('点の数',{points},p=>p.points.length),
   ...generators,...pointNodes,...modifiers,...regions,...parameters,...constructionNodes,...fractals,...formulas,...seriesNodes,...fields,
-  ...distributions,...effects,...drawingNodes,...illustration,...lineNodes,...colorNodes,
+  ...distributions,...effects,...drawingNodes,...illustration,...lineNodes,...colorNodes,...textureNodes,...gradientNodes,...layerNodes,
   output:node('出力','図面へ出力',null,{geometry},p=>p.geometry,'ここにつながった図形をプレビューし、適用時にSVGとして保存します。')
 };
 
@@ -197,6 +199,9 @@ function evaluateFrom(graph,id){
         assert(validShade({type:'linear',x1:0,y1:0,x2:1,y2:0,stops:result})&&result[0].at===0&&result.at(-1).at===1,
           'パレットの色と位置を確認してください。');
         work+=result.length;
+      }else if(output==='mask'){
+        assert(Array.isArray(result)&&result.length>0&&result.length<=13&&result[0].geometry?.length,'マスクの入力を確認してください。');
+        work+=result.length;
       }else if(output==='portrait'){
         assert(result.length>=1&&result.length<=3&&result.every(p=>validPoint(p)&&p.scale>0),'人物の設定を確認してください。');
       }else if(output==='series'){
@@ -208,6 +213,7 @@ function evaluateFrom(graph,id){
         work+=result.length;
       }else{
         work+=checkShapes(result);
+        checkLayers(result);
         if(n.type==='pathLayer')compound=true;
       }
       assert(work<=graphLimits.work*(compound?3:1),'計算量の上限を超えました。分割数や複製数を減らしてください。');

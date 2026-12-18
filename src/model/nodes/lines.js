@@ -1,4 +1,4 @@
-import {category,geometry,port,number,count,choices,color,colorMix,sequence,deg,pt,shape,
+import {category,geometry,port,number,count,choices,color,colorMix,sequence,deg,pt,
   assert,limit,lerp,mix,graphLimits,resample} from './kit.js';
 import {maskOf,setMask,ringsOf,rememberBands} from './contours.js';
 import {distance} from './series.js';
@@ -22,15 +22,15 @@ function inspect(p,fn){
     return fn(a,v,b,i);
   });
 }
-function sample(values,t,blend=lerp){
+export function sample(values,t,blend=lerp){
   const x=t*(values.length-1),i=Math.floor(x);
   return blend(values[i],values[Math.min(i+1,values.length-1)],x-i);
 }
-function offset(v,d){return pt(v.x+v.nx*d,v.y+v.ny*d);}
+export function offset(v,d){return pt(v.x+v.nx*d,v.y+v.ny*d);}
 
 // Preserve the input vertices AND insert the knots of the supplied profiles.
 // Even a two-point straight line can now carry a many-peaked pressure curve.
-function stations(s,profiles){
+export function stations(s,profiles){
   open(s);
   const points=[],ts=[];
   let length=0;
@@ -63,27 +63,28 @@ function stations(s,profiles){
 function outline(s,points,fill,opacity){
   const mask=maskOf(s.points);
   if(mask)setMask(points,mask);
-  return {...shape(points),fill,opacity,stroke:'none',width:0};
+  return {...s,points,closed:true,fill,opacity,stroke:'none',width:0};
 }
-function sweep(p){
-  const {geometry,colors,scale,opacity}=p;
+export function sweep(p){
+  const {geometry,colors,alpha,scale,opacity}=p;
   const left=p.left??p.widths,right=p.right??p.widths;
   const factor=scale*(p.widths ? .5 : 1);
   for(const list of [left,right])assert(list.every(x=>x>=0&&x*factor<=1e5),'幅を0以上にし、大きすぎる場合は幅倍率を下げてください。');
-  const profiles=[...new Set([left.length,right.length,colors?.length??1])];
+  const profiles=[...new Set([left.length,right.length,colors?.length??1,alpha?.length??1])];
   const sections=capacity(geometry,profiles,2);
-  if(colors)limit(sections-geometry.length,graphLimits.shapes);
+  if(colors||alpha)limit(sections-geometry.length,graphLimits.shapes);
   return geometry.map(s=>{
     const line=stations(s,profiles);
     const a=line.map(v=>offset(v,factor*sample(left,v.t)));
     const b=line.map(v=>offset(v,-factor*sample(right,v.t)));
     const points=a.concat(b.reverse());
     const fill=colors?linear([colors[0],colors.at(-1)],0,0,1,0):p.ink;
-    if(colors)rememberBands(points,fill,line.map(v=>sample(colors,v.t,colorMix)));
+    if(colors||alpha)rememberBands(points,fill,line.map(v=>colors?sample(colors,v.t,colorMix):p.ink),
+      alpha&&line.map(v=>Math.max(0,Math.min(1,sample(alpha,v.t)))));
     return outline(s,points,fill,opacity/100);
   });
 }
-function capacity(geometry,profiles,multiplier){
+export function capacity(geometry,profiles,multiplier){
   const extra=profiles.reduce((n,k)=>n+Math.max(0,k-2),0);
   const n=geometry.reduce((sum,s)=>sum+s.points.length+extra,0);
   limit(n*multiplier);
