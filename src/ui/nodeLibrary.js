@@ -6,6 +6,10 @@ function normalize(s){
   return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 }
 const aliases={
+  lightAlong:'ライティング 拡散光 線幅 陰影',glintAlong:'ハイライト 反射',edgeAlong:'光源 方向 法線',
+  pressureMod:'筆圧 乗算 補間',litStroke:'ライティング 輪郭線 色トレス 筆圧',relightStroke:'画像 抽出 左右幅 光源 筆圧',
+  slopeFill:'着色 直線 グラデーション 下地',recoverMultiply:'陰影 下塗り 推定',recoverScreen:'光沢 下塗り 推定',
+  recoverOpacity:'逆算 透明度 アルファ',blendError:'誤差 残差 RGB',layerStrength:'透明度 不透明度 レイヤー',
   numberList:'標本 筆圧 サンプル 配列',colorList:'色列 サンプル',sideTintStroke:'左右幅 筆圧 かすれ 中心線',
   sphereSurface:'球体 立体 3D',ellipsoidSurface:'楕円球 3D',fitSurface:'自動 外接 近似 立体',heightSurface:'曲面 高さマップ',
   sunLight:'平行光 太陽 方位 仰角',pointLight:'ライト 減衰',diffuseLight:'拡散 陰影 ランバート',

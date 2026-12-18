@@ -11,7 +11,7 @@ function fixture(type,values={},sources={}){
   const valuesNode=N('linspace','values',0,0,{first:.25,last:1,count:12});
   const spec=nodeTypes[type],inputs={};
   for(const [key,f] of Object.entries(spec.fields)){
-    if(f.kind==='geometry')inputs[key]=['筆圧と線色','線の解析','線束と濃淡','標本と筆圧'].includes(spec.category)?'line':key==='b'?'b':'a';
+    if(f.kind==='geometry')inputs[key]=['筆圧と線色','線の解析','線束と濃淡','標本と筆圧','線上の照明','光で描く線'].includes(spec.category)?'line':key==='b'?'b':'a';
     if(f.kind==='light'||f.kind==='surface')inputs[key]=f.kind;
     if(f.kind==='mask')inputs[key]='mask';
     if(f.kind==='palette')inputs[key]='palette';
@@ -56,6 +56,7 @@ for(const [type,s] of Object.entries(nodeTypes)){
 test('Every example reopens with the same contours at a nonzero page origin',()=>{
   const expected={flower:18,mesh:85,stars:30,seeds:180,glass:50,wave:22,wheels:2,threads:79,tunnel:28,daisies:56,gauges:21,
     pulse:288,bubbles:374,signal:95,tapes:9,weights:10,lace:121,prism:24,butterfly:1000,crystal:243,fern:960,tree:511,labyrinth:255,net:159,
+    relitPortrait:313,relitInk:1,orbitalInk:11,inkExposure:1,paintStudy:4,
     litPortrait:296,litStudio:129,litCells:10,inkSamples:1,
     crossWeave:10,curveLight:149,flowRibbon:104,tideMap:61,lineEclipse:80,
     inkThreads:9,inkVeil:65,inkShine:109,inkWave:1,inkEye:16,blueInk:263,irisStudy:16,silkStudy:104,portrait:963,headFront:330,headTurn:343,headSide:290};

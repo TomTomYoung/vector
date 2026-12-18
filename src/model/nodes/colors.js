@@ -9,8 +9,8 @@ const palette=port('パレット','palette'),colors=port('色列','colors');
 const percent=(label,n)=>number(label,n,0,100);
 const pair={a:color('色 A','#154182'),b:color('色 B','#a2f5ff')};
 const channel=(label,n)=>number(label,n,0,255);
-const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
-const hex=values=>'#'+values.map(v=>Math.round(Math.min(255,Math.max(0,v))).toString(16).padStart(2,'0')).join('');
+export const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+export const hex=values=>'#'+values.map(v=>Math.round(Math.min(255,Math.max(0,v))).toString(16).padStart(2,'0')).join('');
 const wrap=h=>(h%360+360)%360;
 
 function hsv(color){
@@ -57,7 +57,7 @@ const modes={
   burn:(a,b)=>a===1?1:!b?0:1-Math.min(1,(1-a)/b),
   darken:Math.min,lighten:Math.max,difference:(a,b)=>Math.abs(a-b)
 };
-function blend(p){
+export function blend(p){
   const top=rgb(p.b);
   if(Object.hasOwn(nonSeparating,p.mode)){
     const bottom=rgb(p.a),result=nonSeparating[p.mode](bottom.map(v=>v/255),top.map(v=>v/255));

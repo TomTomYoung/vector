@@ -196,6 +196,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
+      ['光と線・着色の逆算',['relitPortrait','relitInk','orbitalInk','inkExposure','paintStudy']],
       ['筆圧と立体照明',['litPortrait','litStudio','litCells','inkSamples']],
       ['交差と距離場',['crossWeave','curveLight','flowRibbon','tideMap','lineEclipse']],
       ['線束とレイヤー',['inkThreads','inkVeil','inkShine']],

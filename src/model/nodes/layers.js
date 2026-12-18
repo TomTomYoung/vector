@@ -5,7 +5,7 @@ import {wrappers,bandsOf} from './contours.js';
 const makeMask=category('マスク','mask'),draw=category('レイヤー合成');
 const mask=port('マスク','mask');
 const percent=(label,v)=>number(label,v,0,100);
-const wrap=(shapes,frame)=>shapes.map(s=>({...s,[wrappers]:[frame,...s[wrappers]??[]]}));
+export const wrap=(shapes,frame)=>shapes.map(s=>({...s,[wrappers]:[frame,...s[wrappers]??[]]}));
 export const layerModes={normal:'normal',multiply:'multiply',screen:'screen',overlay:'overlay',softLight:'soft-light',
   hardLight:'hard-light',add:'plus-lighter',dodge:'color-dodge',burn:'color-burn',darken:'darken',lighten:'lighten',
   difference:'difference',hue:'hue',saturation:'saturation',color:'color',luminosity:'luminosity'};
