@@ -27,6 +27,30 @@ test('A complete drawing uses generic geometry alone, including mirrors, two cli
   assert.equal(results.get('lightLines').length,48);
   assert.ok(results.get('lightSlice').every(s=>vectorPath(s.points).includes('C')));
 });
+test('Evening portrait is self-contained, with a shared light, masked gaze and linked scarf colors',()=>{
+  const graph=parseGraph(JSON.stringify(exampleGraph('portrait2',paper)));
+  const node=id=>graph.nodes.find(n=>n.id===id);
+  const group=id=>graph.groups.find(g=>g.id===id);
+  assert.ok(!graph.nodes.some(n=>['portrait','face','eyes','hairBack','bangs','costume','singleEye','hairLock','snapshot','pathLayer'].includes(n.type)));
+  assert.ok(group('faceGroup').members.includes('eyesGroup'));
+  assert.ok(group('eyesGroup').members.includes('irisGroup'));
+  const {results:before}=evaluateGraph(graph);
+  assert.equal(before.size,graph.nodes.length);
+  node('look').values.value=-5;
+  node('amber').values.ink='#24aea7';
+  node('red').values.ink='#4844aa';
+  node('sun').values.azimuth=-20;
+  const {results:after}=evaluateGraph(graph);
+  for(const id of ['edges','jaw','crownLight','skin'])assert.notDeepEqual(before.get(id),after.get(id),id);
+  for(const id of ['tailDye','fleece'])assert.equal(after.get(id)[0].fill.stops[1].color,'#4844aa');
+  for(const i of [0,1]){
+    const eye=after.get('gaze')[i];
+    assert.equal(eye.fill.stops[1].color,'#24aea7');
+    assert.ok(Math.abs(eye.points[0].x-before.get('gaze')[i].points[0].x+5)<1e-6);
+  }
+  assert.deepEqual(after.get('whites'),before.get('whites'));
+  assert.equal(node('pupilWindow').inputs.mask,'eyeMask');
+});
 test('Paired cubic curves remain exact and clipping does not modify the unclipped branch',()=>{
   const g=exampleGraph('irisStudy');
   const {results}=evaluateGraph(g);

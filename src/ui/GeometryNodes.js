@@ -201,7 +201,7 @@ class GeometryNodes {
       ['交差と距離場',['crossWeave','curveLight','flowRibbon','tideMap','lineEclipse']],
       ['線束とレイヤー',['inkThreads','inkVeil','inkShine']],
       ['筆圧と配色',['inkWave','inkEye']],
-      ['汎用ノードで描く',['blueInk','irisStudy','silkStudy']],
+      ['汎用ノードで描く',['blueInk','portrait2','irisStudy','silkStudy']],
       ['数列と曲線',['pulse','bubbles','signal','tapes','weights']],
       ['幾何と模様',['lace','prism','butterfly','glass','wheels','wave','threads','tunnel']],
       ['フラクタルと点群',['crystal','fern','tree','labyrinth','net','seeds','daisies']],
