@@ -15,7 +15,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 // follows forehead, nose, lips and chin in the same order in every key.
 // Eye records: outer aperture center, height center, half width, iris
 // center, iris radius. Other measurements are not a rotation of the eyes.
-const keys=[
+const firstHalf=[
   {a:0,chin:[0,330],jaw:[12,330,55,304,67,293,81,281,88,261,94,241],
     cheek:[-94,208,-92,237,-90,250,-87,257,-85,264,-82,273,-77,280,-73,286,-71,289,-67,293,-56,304,-14,330,0,330],
     near:[55,229,27,49,16],far:[-55,229,27,-49,16],nose:[0,262],mouth:[0,286,21],ear:[88,244,18],outer:[-149,143],root:[16,49],part:[-59,-34,-4,24,49,70],side:[87,267,115],nape:[-77,70],fringe:[-78,237]},
@@ -33,32 +33,61 @@ const keys=[
     near:[-69,227,21,-80,5.6],far:[-96,222,1,-96,.6],nose:[-124,254],mouth:[-96,288,9],ear:[13,248,22],outer:[-150,150],root:[2,43],part:[-107,-95,-82,-61,-42,-31],side:[-38,285,8],nape:[-10,72],fringe:[-99,238]},
   {a:114,chin:[-94,304],jaw:[-84,314,-65,301,-50,286,-44,274,-42,256,-33,239],
     cheek:[-110,214,-114,232,-119,244,-119,251,-117,265,-118,272,-117,277,-116,281,-115,285,-115,291,-113,300,-111,308,-94,304],
-    near:[-75,214,2,-75,.75],far:[-108,221,1,-108,.5],nose:[-118,245],mouth:[-112,280,3],ear:[-45,241,17],outer:[-149,149],root:[-4,44],part:[-134,-129,-124,-118,-112,-103],side:[-86,286,-48],nape:[-31,63],fringe:[-136,235]},
+    near:[-75,214,2,-75,.75],far:[-108,221,1,-108,.5],nose:[-118,245],mouth:[-112,280,3],ear:[-45,241,17],outer:[-149,149],root:[-4,44],part:[-134,-129,-124,-118,-112,-103],side:[-80,268,-48],nape:[-31,63],fringe:[-136,235]},
   {a:145,chin:[-85,300],jaw:[-81,301,-74,300,-69,282,-65,267,-64,249,-63,239],
     cheek:[-105,203,-107,232,-109,239,-108,249,-107,255,-106,266,-105,270,-103,274,-100,281,-97,288,-95,296,-89,300,-85,300],
-    near:[-99,224,1,-99,.5],far:[-103,223,1,-103,.5],nose:[-109,239],mouth:[-97,279,1],ear:[-95,244,9],outer:[-146,147],root:[-11,48],part:[-134,-130,-126,-121,-117,-110],side:[-108,285,-74],nape:[-56,76],fringe:[-132,244]},
+    near:[-99,224,1,-99,.5],far:[-103,223,1,-103,.5],nose:[-109,239],mouth:[-97,279,1],ear:[-95,244,9],outer:[-146,147],root:[-11,48],part:[-134,-130,-126,-121,-117,-110],side:[-74,234,-56],nape:[-56,76],fringe:[-132,244]},
   {a:180,chin:[-76,295],jaw:[-68,293,-61,286,-59,282,-57,270,-55,253,-54,233],
     cheek:[-99,209,-99,222,-99,239,-98,245,-97,258,-95,267,-93,271,-91,274,-89,279,-87,286,-85,291,-79,296,-76,295],
-    near:[-93,222,1,-93,.5],far:[-98,222,1,-98,.5],nose:[-97,239],mouth:[-90,279,1],ear:[-88,240,2],outer:[-144,144],root:[0,47],part:[-133,-130,-126,-121,-115,-110],side:[-107,285,-87],nape:[-74,74],fringe:[-131,240]}
+    near:[-93,222,1,-93,.5],far:[-98,222,1,-98,.5],nose:[-97,239],mouth:[-90,279,1],ear:[-88,240,2],outer:[-144,144],root:[0,47],part:[-133,-130,-126,-121,-115,-110],side:[-70,221,-52],nape:[-74,74],fringe:[-131,240]}
 ];
 
+// The opposite turn has its own part, fringe, temple and nape. Keep the
+// asymmetry in the locks and the light on the same side of the drawing.
+// Only paired anatomical landmarks are reflected to start these six keys.
+const otherSide=[
+  {a:20,root:[26,42],part:[-56,-32,-9,37,58,75],fringe:[-78,251],side:[87,245,114],nape:[-78,63]},
+  {a:38,root:[31,44],part:[-44,-22,3,47,68,84],fringe:[-56,263],side:[96,241,123],nape:[-76,71]},
+  {a:66,root:[23,45],part:[-15,7,32,74,89,103],fringe:[-12,276],side:[112,235,126],nape:[-77,38]},
+  {a:90,root:[18,44],part:[28,46,61,82,98,109],fringe:[38,275],side:[110,231,131],nape:[-74,12]},
+  {a:114,root:[14,45],part:[84,90,100,109,120,129],fringe:[84,267],side:[120,231,117],nape:[-72,32]},
+  {a:145,root:[6,46],part:[108,112,116,120,124,129],fringe:[101,259],side:[125,220,106],nape:[-74,60]}
+];
+const keys=[...firstHalf,...otherSide.map(d=>{
+  const original=firstHalf.find(k=>k.a===d.a);
+  return {...original,...d,angle:360-d.a,opposite:true,outer:[-original.outer[1],-original.outer[0]]};
+}).reverse()];
+const flip=path=>points(path,x=>-x,y=>y);
+function reversePairs(path){
+  const p=[];
+  for(let i=path.length-2;i>=0;i-=2)p.push(path[i],path[i+1]);
+  return p;
+}
+// Subdivide a jaw cubic exactly at t=1/2. Each half of the face then
+// has four corresponding spans even when the nose becomes a silhouette.
+function halves([x,y,a,b,c,d,u,v]){
+  const p=(x+2*a+c)/4,q=(y+2*b+d)/4,r=(a+2*c+u)/4,t=(b+2*d+v)/4;
+  return [(x+a)/2,(y+b)/2,p,q,(p+r)/2,(q+t)/2,r,t,(c+u)/2,(d+v)/2,u,v];
+}
 function eyes(k,near,layer,dot){
-  const [cx,y,r,x,rx]=near?k.near:k.far;
-  const sign=near?1:-1,f=sign*r/29,px=v=>cx+v*f;
+  const [center,y,r,irisCenter,rx]=near?k.near:k.far;
+  const side=k.opposite?-1:1,cx=side*center,x=side*irisCenter;
+  const sign=near?side:-side,f=sign*r/29,px=v=>cx+v*f;
+  const trace=path=>k.opposite?flip(register(path)):register(path);
   const p=path=>points(path,px,v=>y+v);
   const profile=k.a===90&&near;
   const alpha=(near?k.a<=114:k.a<90)?100:0;
   function add(title,paths,fill,stroke=ink,w=0,opacity=100){
     layer(title,paths,fill,stroke,w,opacity*alpha/100);
   }
-  const sclera=k.a===20?register(near?[199,231,210,218,238,217,258,230,250,251,240,263,219,255,210,252,203,244,199,231]:
+  const sclera=k.a===20?trace(near?[199,231,210,218,238,217,258,230,250,251,240,263,219,255,210,252,203,244,199,231]:
     [145,218,135,199,112,192,98,195,102,217,109,235,125,232,136,232,144,228,145,218]):
     p(profile?[-29,-11,-21,-18,13,-16,29,-9,12,0,-6,15,-23,15,-25,13,-28,-3,-29,-11]:
       [-29,-2,-20,-17,5,-20,29,-10,22,10,10,18,-5,17,-20,17,-27,10,-29,-2]);
   add('白目と上まぶたの影',sclera,['#727092','#fffcfd','#ffffff',40,93],'#744050',.65);
   const Y=y+(k.a===20?(near?3.15:2.2):0),scale=rx/17;
   const iris=a=>points(a,u=>x+u*scale,v=>Y+v*(k.a===20?(near?1.18:1.09):1.04));
-  const pup=x+(k.a>=66?-1.5:1.1)*scale;
+  const pup=x+(k.a>=66?-1.5*side:1.1)*scale;
   add('虹彩の藍色の縁',iris([-17,-6,-16,-20,11,-21,16,-9,19,4,12,16,0,16,-13,17,-18,7,-17,-6]),
     ['#050924','#153785','#36eff8',50,90],'#17254e',1.1);
   add('青緑の透過光',iris([-14,6,-14,-5,11,-10,14,4,11,18,-11,21,-14,6]),
@@ -76,27 +105,34 @@ function eyes(k,near,layer,dot){
     p([15,-16,20,-16,27,-18,29,-21,27,-17,23,-15,19,-14]),
     p([3,-17,9,-17,12,-20,17,-23,14,-19,12,-17,8,-16])
   ],'#342134');
-  add('下まつげ',[k.a===20?register(near?[257,231,250,249,239,261,222,256,239,262,250,251,257,231]:
+  add('下まつげ',[k.a===20?trace(near?[257,231,250,249,239,261,222,256,239,262,250,251,257,231]:
       [99,195,103,218,110,233,123,232,107,236,101,213,99,195]):p([27,-9,21,8,11,15,1,16,15,17,24,3,27,-9]),
     ...[0,1,2,3].map(j=>p([9+j*3,15-j*2,10+j*3,16-j*2,12+j*3,16-j*2,13+j*3,16-j*2,
       11+j*3,16-j*2,9+j*3,15-j*2,9+j*3,14-j*2]))],'#4b2935',ink,0,profile?18:72);
   add('眉',p([-26,-28,-19,-39,9,-43,30,-35,12,-40,-13,-32,-26,-28]),'#25335a','#202849',.56);
 }
 function skin(k,layer,dot){
-  const {a,chin:[X,Y],cheek:[u,v,...cheek],jaw,nose:[nx,ny],mouth:[mx,my,w],ear:[ex,ey,ew]}=k;
-  const skin=100;
-  const face=points([X,Y,...jaw,jaw[10]+18,119,u+1,77,u,v,...cheek],
+  const {a,chin:[X,Y],cheek:[u,v,...cheek],jaw,nose:[nose,ny],mouth:[lip,my,w],ear:[ex,ey,ew]}=k;
+  const direction=k.opposite?-1:1,nx=nose*direction,mx=lip*direction;
+  const contour=[X,Y,...halves([X,Y,...jaw]),...halves(jaw.slice(4)),jaw[10]+18,119,u+1,77,u,v,...cheek];
+  const face=points(contour,
     x=>a<145?x:Math.max(-46,x*.48),y=>a<145?y:y*.58+35);
-  layer('頬・顎・鼻の輪郭',face,['#ef9b81','#ffd2ca','#ffebde',58,78],line,1.1,skin);
-  layer('輪郭の照り返し',[X,Y,...jaw,jaw[10]-3,jaw[11]-16,jaw[10]-3.8,jaw[11]-6,jaw[10]-3.8,jaw[11],
-    jaw[4]-1,jaw[5]+4,X+35,Y-12,X,Y],'#fffce8',ink,0,a<=38?70:0);
-  layer('頬の赤み',[dot(k.near[0],k.near[1]+27,k.near[2]*1.16,12),
-    dot(k.far[0],k.far[1]+27,k.far[2],10)],'#f48279',ink,0,a<90?4:0);
+  layer('頬・顎・鼻の輪郭',k.opposite?reversePairs(flip(face)):face,['#ef9b81','#ffd2ca','#ffebde',58,78],line,1.1);
+  const rim=[X,Y,...jaw,jaw[10]-3,jaw[11]-16,jaw[10]-3.8,jaw[11]-6,jaw[10]-3.8,jaw[11],
+    jaw[4]-1,jaw[5]+4,X+35,Y-12,X,Y];
+  // At the front both jaw highlights taper to the chin. Avoid drawing
+  // their interpolation through the middle of the mouth.
+  if(!a)for(let i=0;i<rim.length;i+=2){rim[i]=0;rim[i+1]=Y;}
+  layer('輪郭の照り返し',k.opposite?flip(rim):rim,'#fffce8',ink,0,a===20||a===38?70:0);
+  const cheeks=[dot(k.near[0]*direction,k.near[1]+27,k.near[2]*1.16,12),
+    dot(k.far[0]*direction,k.far[1]+27,k.far[2],10)];
+  layer('頬の赤み',k.opposite?cheeks.reverse():cheeks,'#f48279',ink,0,a<90?4:0);
   for(const side of [-1,1]){
-    const x=side>0?(a>=145?-38:ex):-91,y=side>0?(a>=145?152:ey):242,r=side>0?ew:15;
-    const opacity=side>0?(a<145?100:0):a<38?100:0;
+    const near=side===direction;
+    const x=direction*(near?(a>=145?-38:ex):-91),y=near?(a>=145?152:ey):242,r=near?ew:15;
+    const opacity=near?(a<145?100:0):a<38?100:0;
     const e=path=>points(path,v=>x+side*v*r/22,v=>y+v);
-    layer(side>0?'耳の輪郭':'反対側の耳',e([-15,24,-10,12,-17,-11,-6,-21,5,-34,24,-21,23,-3,23,14,3,20,-4,28,-11,31,-13,29,-15,24]),
+    layer(near?'耳の輪郭':'反対側の耳',e([-15,24,-10,12,-17,-11,-6,-21,5,-34,24,-21,23,-3,23,14,3,20,-4,28,-11,31,-13,29,-15,24]),
       ['#ce7758','#ffb99e','#ffe1c5',60,60],line,.86,opacity);
     layer('耳輪の影',e([-11,16,-4,7,-10,-10,1,-16,10,-27,21,-2,11,8,7,13,1,12,-11,16]),
       ['#85412e','#dd8262','#f7ae8b'],ink,0,opacity);
@@ -134,7 +170,7 @@ function band(path,t,q,h,w){
 
 function base(k,layer){
   const [l,r]=k.outer,[u,v]=k.nape,[x,y]=k.root;
-  const crown=k.a===20?19:34;
+  const crown=k.a===20&&!k.opposite?19:34;
   const nape=[l,199,l-2,102,l*.45,crown-2,x,crown,x+68,crown,r+3,105,r,199,
     r,276,v+20,269,v,331];
   for(let i=0;i<14;i++){
@@ -161,7 +197,13 @@ function base(k,layer){
 function hair(k,layer){
   const {a,root:[x,y],fringe:[f,g],part:p,side:[u,v,t],outer:[l,r]}=k;
   const profile=Math.min(1,a/90),rear=Math.max(0,Math.min(1,(a-90)/55));
-  const crown=a===20?20:35;
+  const standard=a===20&&!k.opposite;
+  const crown=standard?20:35;
+  // On the return arc the illuminated edge ends over the far forehead.
+  // Track it independently of the nape as the ear travels to screen left.
+  const retreat=k.opposite?Math.min(1,a/80):0;
+  const endX=mix(k.nape[1]-9,r-28,retreat),endY=mix(316,220,retreat);
+  const outerTip=mix(Math.max(-6,t-2),r-32,retreat),outerY=mix(a>=114?273:305,234,retreat);
   const fore=a>=145?0:100;
   const left=[x,y,l*.68,crown-30,l-31,171,l+29,244-25*profile,l+37,257-25*profile,l+53,265-26*profile,l+65-16*profile,281-52*profile,
     l+47-16*profile,259-30*profile,l+44-14*profile,226,l+52-8*profile,208,f-7,226,f-4,g-10,f,g,f-3,219,p[0]-6,183,p[0],153];
@@ -170,8 +212,8 @@ function hair(k,layer){
     p[2]+10,185,p[2]+19,192,p[3]-5,205,p[3]-4,187,p[3]-1,174,p[3],151,
     p[3]+3,165,p[3]+4,181,p[3]+2,191,p[4]-4,175,p[4],162,p[4],146,
     p[4]+9,165,p[5]-8,185,p[5]-4,192,p[5],184,p[5]+2,167,p[5],149,
-    p[5]+8,193,t-18,222,u,v,t+15,245,t-9,217,t+4,207,t+8,212,t+11,219,t+12,227,
-    r-15,229,r-25,251,r-52,283,r+27,240,r+22,100,76,54,54,crown,19,crown-2,x,y];
+    p[5]+8,193,t-18,222,u,v,mix(t+15,136,retreat),245-24*retreat,t-9,217,t+4,207,t+8,212,t+11,219,t+12,227-6*retreat,
+    r-15,229,r-25,251,mix(r-52,r-31,retreat),mix(283,224,retreat),r+27,240-40*retreat,r+22,100,76,54,54,crown,19,crown-2,x,y];
   const shadow=points(plate,v=>v-1,v=>v+6);
   layer('前髪の落ち影',shadow,'#9b423a',ink,0,a>=114?0:16);
   // The same painted silhouette covers the ear from behind as the cheek leaves view.
@@ -186,7 +228,7 @@ function hair(k,layer){
   });
   // At the reference angle the split at the eyebrow and the sweep across
   // the forehead are specified directly in the original pencil coordinate frame.
-  if(a===20){
+  if(standard){
     const controls=[
       [217,28,98,37,37,162,91,235,52,142,147,50],
       [217,31,117,38,65,154,107,207,90,152,133,62],
@@ -203,9 +245,9 @@ function hair(k,layer){
     strand([x,y,l*.71,17,l*1.2,191,l+44,256,l+2,193,l*.74,51]),
     strand([x,y,l*.63,24,l-23,161,l+70-24*profile,273-40*profile,l+14,211,l+27,66]),
     strand([x,y,l+30,55,l+17,200,f+14,g+4-14*profile,f-12,206,l+53,61]),
-    strand([x,y,r*.69,22,r+62,211,t-2,305,r+22,209,r*.58,63]),
-    strand([x,y,r*.74,50,r+32,227,t-7,283,r-11,214,r*.51,23]),
-    strand([x,y,r*.39,68,t+62,132,t+12,231,t+22,159,r*.32,92])
+    strand([x,y,r*.69,22,r+62-40*retreat,211-40*retreat,outerTip,outerY,r+22-36*retreat,209-25*retreat,r*.58,63]),
+    strand([x,y,r*.74,50,r+32-31*retreat,227-55*retreat,outerTip-5,outerY-22,r-11,214-35*retreat,r*.51,23]),
+    strand([x,y,r*.39,68,t+62-42*retreat,132,t+12-25*retreat,231-20*retreat,t+22,159,r*.32,92])
   ];
   const sideAlpha=fore;
   const deep=['#6898d0','#335885','#25456e',64,87];
@@ -214,22 +256,32 @@ function hair(k,layer){
   layer('前髪の暗部',locks.slice(0,5),deep,'#213a63',.57,fore);
   layer('前髪の明部',locks.slice(5),blue,'#344f78',.56,fore);
   // The outer cap rolls over the forehead on the way to the back view.
-  const hide=Math.min(1,Math.max(0,(a-90)/24));
-  const q=mix(p[5]+4,l+8,hide),tip=mix(u+3,l+44,hide);
-  const cap=[x,y,x+32,crown-21,r+9,81,r-2,204,r-6,266,k.nape[1]+9,266,k.nape[1],323,
+  const hide=a>=114?1:0;
+  const q=p[5]+4,tip=u+3;
+  const [nl,nr]=k.nape;
+  const cap=a>=114?[
+    x,y, x+36,12,r+15,89,r-2,201,
+    r-6,259,nr+12,278,nr,316, nr,301,nr-17,277,nr-24,262,
+    nr-37,274,5,275,-1,271, -9,288,nl+8,283,nl+1,311,
+    nl,286,l-2,268,l+2,177, l+7,94,l*.51,15,x,y
+  ]:k.opposite?[
+    x,y, x+46,14,r+10,92,r-3,183,
+    r-5,211,endX+8,endY-13,endX,endY, endX+5,endY-24,r-2,203,r-15,182,
+    r-19,199,t+6,202,t,210, t+1,224,u+6,v-20,u,v-10,
+    t-17,215,p[5]+8,177,p[5]+3,147, p[5]+8,95,x+24,68,x,y
+  ]:[x,y,x+32,crown-21,r+9,81,r-2,204,r-6,266,k.nape[1]+9,266,k.nape[1],323,
     k.nape[1]-2,305,k.nape[1]+2,287,k.nape[1]+16,269,
-    mix(t+60,14,hide),mix(234,274,hide),mix(t+25,-40,hide),mix(202,242,hide),mix(t+5,-54,hide),mix(210,225,hide),
-    mix(t-4,-63,hide),239,mix(t-8,-76,hide),247,tip,mix(v-10,274,hide),
-    mix(t-17,l-4,hide),226,q+11,176,q,149,q+10,92,mix(x+11,l*.42,hide),mix(82,33,hide),x,y];
+    t+60,234,t+25,202,t+5,210,t-4,239,t-8,247,tip,v-10,
+    t-17,226,q+11,176,q,149,q+10,92,x+11,82,x,y];
   layer('耳から後頭部への面',cap,blue,'#2c5086',.62);
-  const earLock=strand([x,y,q-10,151,t-20,190,mix(u+8,-40,hide),mix(v-18,289,hide),t+28,202,q,106]);
+  const earLock=strand([x,y,q-10,151,t-20,190,mix(u+8,k.opposite?41:-40,hide),mix(v-18,289,hide),t+28,202,q,106]);
   layer('耳の前の毛先',earLock,blue,'#243c66',.66,a>=114?100:0);
   const scroll=[];
   for(let i=0;i<6;i++){
     const m=i/5,en=mix(mix(t+17,r*.6,rear),mix(t-8,l+36,rear),m);
-    const ey=mix(284,mix(244,269,rear),m);
-    const tipX=a>=114?mix(87,-75,m):en;
-    const ax=mix(x+86,mix(5,-110,rear),m),bend=mix(r+13,mix(t-38,-126,rear),m);
+    const ey=mix(mix(284,mix(244,269,rear),m),228-29*m,a>=114?0:retreat);
+    const tipX=a>=114?mix(87,-75,m):mix(en,r-28-12*m,retreat);
+    const ax=mix(x+86,mix(5,-110,rear),m),bend=mix(mix(r+13,mix(t-38,-126,rear),m),r-19-18*m,a>=114?0:retreat);
     scroll.push(strand([x,y,ax,55,bend,ey-77,tipX,ey,bend+40,ey-81,ax+16,47]));
   }
   const curl=strand([x,y,x-46,26,p[2]-44,138,p[3],188,p[2]-10,148,x-12,87]);
@@ -237,7 +289,7 @@ function hair(k,layer){
   const temple=[
     strand([x,y,p[5]+26,64,t-17,192,u-9,v+5,t+3,203,p[5]+36,97]),
     strand([x,y,p[5]+42,64,t,201,u+9,v-10,t+21,197,p[5]+42,61])];
-  if(a===20){
+  if(standard){
     temple[0]=register(strand([219,29,265,72,295,188,254,269,301,204,288,87]));
     temple[1]=register(strand([219,29,273,47,318,184,273,254,320,196,273,33]));
   }
@@ -266,9 +318,15 @@ function hair(k,layer){
   layer('右の輪郭光',edge(sideLocks[3],.72),null,'#eafaff',1.12,fore);
   const cover=rear;
   const back=Array.from({length:12},(_,j)=>{
-    const u=j/11,b=mix(l+30,r-30,u),d=25*Math.cos(u*Math.PI);
-    return strand([x,y,b*1.35-15,49,b*1.2+d+55*Math.sin(5*u),236,b*.62,320,
-      b*1.32+25+d+55*Math.sin(5*u),223,b*1.39+28,47]);
+    // Park the hidden tips inside the crown. Otherwise the highlights
+    // slide over the exposed cheek while the back of the head rotates in.
+    const u=j/11,b=mix(l+30,r-30,u),d=25*Math.cos(u*Math.PI)+55*Math.sin(5*u);
+    if(!cover){
+      const z=80*(u-.5);
+      return strand([0,45,z*1.4,49,z*1.7,138,z,176,z*1.8+25,139,z*1.6+24,47]);
+    }
+    return strand([x,y,b*1.35-15,49,b*1.2+d,236,mix(nl+4,nr-4,u),315+6*Math.cos(j*2.3),
+      b*1.32+25+d,223,b*1.39+28,47]);
   });
   layer('後頭部から襟足の束',back,blue,'#2a4876',.55,100*cover);
   shadeLines(back,100*cover);
@@ -279,19 +337,19 @@ function hair(k,layer){
     const length=Math.sin(fraction*Math.PI)*48;
     return register([px+96,py,px+96+length*.3,py+length*.34,px+96+length*.65,py+length*.67,px+96+length,py+length*.99]);
   });
-  layer('前髪の斜線',hatch,null,'#163562',.89,a===20?28:0);
+  layer('前髪の斜線',hatch,null,'#163562',.89,standard?28:0);
   const sheen=Array.from({length:14},(_,j)=>{
     const px=211+6.8*j,py=65+(px-211)*.12,len=12+13*Math.sin(3.9*j)**2;
     return register([px,py,px+7,py+7,px+9,py+len*.66,px+12,py+len,px+7,py+len*.69,px+3,py+10,px,py]);
   });
-  layer('前髪の光の筋',sheen,'#d4ffff',ink,0,a===20?53:0);
-  const sweep=[x,y,r*.65,31,r+38,178,k.nape[1]-9,316,r+17,164,r*.69,58,x,y];
+  layer('前髪の光の筋',sheen,'#d4ffff',ink,0,standard?53:0);
+  const sweep=[x,y,r*.65,31,r+38-30*retreat,178-45*retreat,endX,endY,r+17-26*retreat,164-30*retreat,r*.69,58,x,y];
   layer('右の外周の反射',sweep,['#f0ffff','#91bdff','#204376'],ink,0,76);
   layer('後れ毛',[edge(sweep,.36),edge(sweep,.69)],null,'#244677',.45,69);
   const fly=[
     strand([x,y,x-8,y-66,x-96,y-46,x-103,y+12,x-95,y-37,x-12,y-51]),
     strand([x,y,x+7,y-46,x+57,y-31,x+79,y+3,x+55,y-22,x+11,y-39])];
-  if(a===20){
+  if(standard){
     fly[0]=register(strand([219,31,208,-12,143,6,123,41,145,8,208,-6]));
     fly[1]=register(strand([218,32,236,-2,285,22,301,45,283,28,241,3]));
   }
@@ -301,28 +359,41 @@ function hair(k,layer){
 
 
 export function tracedHead({group,put,pen,dot,stack},portrait=false){
-  const colors=new Map(),paints=[];
+  const colors=new Map(),paints=[],hidden=new Map();
   // Scale the actual coordinates, including handles, before view sampling.
   // This keeps the resolution test in viewSample in projected pixel units.
   const unit=portrait?1:.708;
   group('portraits','標準デザインの方向別原画',()=>{
     for(const k of keys){
-      const a=k.a,id='d'+a;
+      const a=k.angle??k.a,id='d'+a;
       let index=0;
       group('drawing'+a,a+'°の原画'+(a===20?'・標準':''),()=>{
         const items=[];
         function layer(title,paths,fill,stroke=ink,width=0,alpha=100){
           const n=id+'p'+index++,gradient=Array.isArray(fill);
           const strokes=(Array.isArray(paths[0])?paths:[paths]).map(path=>path.map((v,i)=>+(unit*(v-(i%2?183:0))).toFixed(2)));
-          pen(n,title,strokes,gradient?fill[1]:fill,stroke,width*unit,alpha,4);
-          if(!gradient){items.push(n);return;}
+          // Share the inactive hair bundles instead of serializing thousands
+          // of invisible handles. Every visible lock still has its own pen.
+          const slot=alpha===0&&strokes.length>=12?JSON.stringify([index,strokes,fill,stroke,width]):null;
+          if(slot&&hidden.has(slot)){items.push(hidden.get(slot).out);return;}
+          const draw=()=>pen(n,title,strokes,gradient?fill[1]:fill,stroke,width*unit,alpha,4);
+          if(!gradient){
+            if(slot)hidden.set(slot,{out:n,draw});
+            else draw();
+            items.push(n);return;
+          }
           const [start,middle,end,at=50,angle=90]=fill;
           const key=[start,middle,end,at].join('/');
           if(!colors.has(key)){
             const palette='pigment'+paints.length;
             paints.push({palette,title,values:{start,middle,end,at}});colors.set(key,palette);
           }
-          put('paletteFill',n+'Ink',title+'の色',{angle,opacity:alpha},{geometry:n,palette:colors.get(key)});
+          const render=()=>{
+            draw();
+            put('paletteFill',n+'Ink',title+'の色',{angle,opacity:alpha},{geometry:n,palette:colors.get(key)});
+          };
+          if(slot)hidden.set(slot,{out:n+'Ink',draw:render});
+          else render();
           items.push(n+'Ink');
         }
         function section(key,title,draw){
@@ -334,18 +405,25 @@ export function tracedHead({group,put,pen,dot,stack},portrait=false){
         }
         section('Base','後ろ髪と襟足',()=>base(k,layer));
         section('Face','顔と耳・鼻・口',()=>skin(k,layer,dot));
-        section('Far','遠い側の目',()=>eyes(k,false,layer,dot));
-        section('Near','近い側の目',()=>eyes(k,true,layer,dot));
+        // Keep the same eye in each slot, including through the front view.
+        for(const right of [false,true]){
+          const near=k.opposite?!right:right;
+          section(near?'Near':'Far',near?'近い側の目':'遠い側の目',()=>eyes(k,near,layer,dot));
+        }
         section('Locks','前髪・横髪・反射',()=>hair(k,layer));
         stack('sheet'+a,a+'°の合成',...items);
       });
     }
+    group('inactive','隠れる毛束の補間先',()=>{for(const item of hidden.values())item.draw();});
     group('pigments','全方位の共通パレット',()=>{
       for(const {palette,title,values} of paints)put('palette3',palette,title,values);
     });
     put('viewPair','faces1','正面と標準の角度',{second:20},{a:'sheet0',b:'sheet20'});
-    keys.slice(2).forEach(({a},i)=>put('viewAdd','faces'+(i+2),a+'°を加える',{angle:a},{keys:'faces'+(i+1),geometry:'sheet'+a}));
-    put('viewSample','features','顔と髪を背面まで補間',{error:.24},{keys:'faces7',view:'headView'});
+    keys.slice(2).forEach((k,i)=>{
+      const angle=k.angle??k.a;
+      put('viewAdd','faces'+(i+2),angle+'°を加える',{angle},{keys:'faces'+(i+1),geometry:'sheet'+angle});
+    });
+    put('viewSample','features','顔と髪を一周補間',{axis:'cycle',error:.24},{keys:'faces'+(keys.length-1),view:'headView'});
     put('viewData','tilt','頭から見た仰角',{key:'pitch'},{view:'headView'});
     put('mapRange','lift','俯瞰とあおりの補正',{from:-50,to:50,a:-19*unit,b:19*unit},{value:'tilt'});
     if(portrait){
@@ -353,11 +431,14 @@ export function tracedHead({group,put,pen,dot,stack},portrait=false){
       put('mapRange','frontFalloff','正面から標準へ',{from:0,to:20,a:0,b:1},{value:'turnMagnitude'});
       put('mapRange','sideFalloff','横顔で傾きを戻す',{from:20,to:45,a:1,b:0},{value:'turnMagnitude'});
       put('math','bankAmount','傾きの割合',{},{a:'frontFalloff',b:'sideFalloff'});
-      put('math','bank','原画の傾き',{},{a:'roll',b:'bankAmount'});
+      put('viewData','direction','首から見た方位',{key:'yaw'},{view:'headView'});
+      put('mapRange','bankSign','傾く側',{from:-1,to:1,a:-1,b:1},{value:'direction'});
+      put('math','bankSize','傾きの大きさ',{},{a:'roll',b:'bankAmount'});
+      put('math','bank','原画の傾き',{},{a:'bankSign',b:'bankSize'});
     }
     put('layerPose','shift','頭部の傾きと高さ',{},{geometry:'features',dy:'lift',...(portrait?{angle:'bank'}:{})});
     put('mapRange','hairFront','低い視点で襟を隠す',{from:-60,to:0,a:190,b:52},{value:'tilt'});
-    put('pinView','headInk','投影した頭部',{mirror:'negative'},{geometry:'shift',view:'headView',bias:'hairFront'});
+    put('pinView','headInk','投影した頭部',{},{geometry:'shift',view:'headView',bias:'hairFront'});
   });
 }
 

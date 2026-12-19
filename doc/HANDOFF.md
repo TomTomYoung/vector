@@ -24,7 +24,7 @@
 
 [シャドーボクシング](../index.html?example=nodes&preset=boxing&stage=1)は[2リンクの逆運動学](../src/model/nodes/motion.js)4個を含む275ノードで作成しました。1グラフの上限は384ノードです。図形数、頂点数、計算量、保存サイズの上限は維持しています。
 
-[標準原画のトレース](../index.html?example=nodes&preset=orbitTrace&stage=1)と[ボクシング v2](../index.html?example=nodes&preset=orbitBoxing2&stage=1)は同じ[原画の定義](../src/model/nodes/tracedHead.js)から8角度を組み立てます。前者は1,101ノード、後者は1,202ノードです。スライダーからの値は各フレームで渡し、参照する原画を再利用します。元の作例も残しています。
+[標準原画のトレース](../index.html?example=nodes&preset=orbitTrace&stage=1)と[ボクシング v2.1](../index.html?example=nodes&preset=orbitBoxing2&stage=1)は同じ[原画の定義](../src/model/nodes/tracedHead.js)から一周14角度を組み立てます。前者は1,818ノード、後者は1,916ノードです。`viewSample` の方位を一周する設定を使い、頭の配置で左右反転しません。`tests/viewStudy.test.mjs` で標準角の基準点と、正面・背面の両側での投影後の点と制御点の連続性を確認します。スライダーからの値は各フレームで渡し、参照する原画を再利用します。元の作例も残しています。
 
 [アルちゃんの360°作画](../index.html?example=nodes&preset=orbitBoxing&stage=1)と[機械アーム](../index.html?example=nodes&preset=orbitArm)は[3Dの座標と投影](../src/model/nodes/space.js)を共有します。[方向別の原画補間](../src/model/nodes/viewDrawings.js)は人物名や部位名を参照しません。検証は[視点と関節のテスト](../tests/viewStudy.test.mjs)とブラウザーの保存・再編集を含みます。操作手順と未対応の範囲は[ジオメトリノード](geometry-nodes.md)を参照してください。
 
