@@ -1,6 +1,7 @@
 import {lerp} from './kit.js';
 import {drawingRecipe} from './drawingRecipe.js';
 import {beats} from './boxingStudy.js';
+import {tracedHead,closeUp} from './tracedHead.js';
 import {headStudy} from './viewStudyHead.js';
 import {groupView} from '../nodeGroups.js';
 
@@ -37,10 +38,13 @@ function layout(nodes,groups){
   }
 }
 
-export function viewStudy(add,cx,cy,width,height,machine){
+export function viewStudy(add,cx,cy,width,height,machine,version=''){
   const nodes=[];
   const recipe=drawingRecipe((...args)=>{const n=add(...args);nodes.push(n);return n;},1,v=>v,v=>v);
   const {group,put,pen,dot,shade,stack,groups}=recipe;
+  if(version==='orbitTrace'){
+    closeUp(recipe,cx,cy,width,height);layout(nodes,groups);return groups;
+  }
   const pieces=[],bones=[];
   function paint(id,title,paths,fill,ink=edge,w=0,opacity=100){
     const gradient=Array.isArray(fill)&&opacity===100;
@@ -112,7 +116,9 @@ export function viewStudy(add,cx,cy,width,height,machine){
       put('local3D','waist','腰の基準',{y:204,z:-32},{parent:'spineRoot'});
       for(const v of ['chest','head','waist'])project(v);
     });
-    headStudy({...recipe,paint});pieces.push('headInk');
+    if(version==='orbitBoxing2')tracedHead(recipe);
+    else headStudy({...recipe,paint});
+    pieces.push('headInk');
     group('shirt','ユニフォームと立体の目印',()=>{
       paint('vest','ユニフォーム',[-40,-43,-83,-33,-121,-29,-116,17,-113,75,-83,140,-87,225,
         -47,238,47,238,87,225,83,140,113,75,116,17,121,-29,83,-33,40,-43,28,-38,-28,-38,-40,-43],

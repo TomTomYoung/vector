@@ -194,12 +194,20 @@ function evaluateFrom(graph,id,clock={},plan=validateGraph(graph),previous){
   const time=clock.time??graph.timeline?.time??0,mic=clock.mic;
   assert(Number.isFinite(time)&&Math.abs(time)<=1e6&&(mic==null||Number.isFinite(mic)&&mic>=0&&mic<=1),'時刻または音量が不正です。');
   const cache=new Map();
-  let work=0,compound=false;
+  let work=0,budget=graphLimits.work;
   function evaluate(n){
     if(cache.has(n.id))return cache.get(n.id);
     const {fields,output,run,label}=spec(n.type);
     const args={...n.values};
+    // Multiple drawings with matching topology have a larger cumulative
+    // budget. The same individual contour and document bounds still apply.
+    if(output==='views')budget=Math.max(budget,graphLimits.viewsWork);
+    if(n.type==='pathLayer')budget=graphLimits.work*3;
     try{
+      if(n.type==='sliderValue'&&!n.inputs.value&&clock.sliders?.has(n.id)){
+        args.value=clock.sliders.get(n.id);
+        checkValue(fields.value,args.value);
+      }
       for(const [key,f] of Object.entries(fields)){
         if(Object.hasOwn(n.inputs,key)){
           args[key]=evaluate(nodes.get(n.inputs[key]));
@@ -209,10 +217,10 @@ function evaluateFrom(graph,id,clock={},plan=validateGraph(graph),previous){
       // Reuse results only inside a fixed, private graph snapshot. Inputs to a
       // cached branch have already incurred their costs for this frame.
       const old=previous?.get(n.id),startWork=work;
-      if(old&&n.type!=='time'&&n.type!=='inputLevel'&&Object.keys(n.inputs).every(k=>args[k]===old.args[k])){
-        if(n.type==='pathLayer')compound=true;
+      if(old&&n.type!=='time'&&n.type!=='inputLevel'&&(n.type!=='sliderValue'||old.args.value===args.value)&&
+          Object.keys(n.inputs).every(k=>args[k]===old.args[k])){
         work+=old.cost;
-        assert(work<=graphLimits.work*(compound?3:1),'計算量の上限を超えました。分割数や複製数を減らしてください。');
+        assert(work<=budget,'計算量の上限を超えました。分割数や複製数を減らしてください。');
         cache.set(n.id,old.result);
         return old.result;
       }
@@ -260,9 +268,8 @@ function evaluateFrom(graph,id,clock={},plan=validateGraph(graph),previous){
           work+=checkShapes(result);
         }
         checkLayers(result);
-        if(n.type==='pathLayer')compound=true;
       }
-      assert(work<=graphLimits.work*(compound?3:1),'計算量の上限を超えました。分割数や複製数を減らしてください。');
+      assert(work<=budget,'計算量の上限を超えました。分割数や複製数を減らしてください。');
       previous?.set(n.id,{args,result,cost:work-startWork});
       cache.set(n.id,result);
       return result;
@@ -329,7 +336,7 @@ export function exampleGraph(name='flower',paper={x:0,y:0,width:800,height:600},
   else buildExample(name,add,x,y,r);
   const graph={version:1,nodes};
   if(groups)graph.groups=groups;
-  if(name==='orbitBoxing')graph.timeline={duration:12,time:1.1,loop:true};
+  if(name==='orbitBoxing'||name==='orbitBoxing2')graph.timeline={duration:12,time:1.1,loop:true};
   validateGraph(graph);
   return graph;
 }

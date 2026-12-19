@@ -53,9 +53,9 @@ export class Playback {
       const box=editor.find('#gn-val-'+n.id+'-value');
       if(box)box.value=n.values.value;
       this.syncSlider();
-      // A graph edit starts a fresh evaluator. Keep the same time and
-      // play/pause state when the camera moves during playback.
-      this.view=null;this.draw();
+      // Feed only the changed scalar into the compiled graph. Static
+      // drawing branches stay cached while dragging the camera.
+      this.draw();
     };
     this.slider.onchange=()=>editor.commit();
     this.generation=0;
@@ -192,13 +192,15 @@ export class Playback {
       if(!this.view){
         e.handles.enabled=false;e.handles.clearOriginal();
         this.view=motionPreview(e.graph);
+        this.controls=e.graph.nodes.filter(n=>n.type==='sliderValue'&&!n.inputs.value);
         const paper=e.action('paper').getAttribute('aria-pressed')==='true';
         const art=e.preview.querySelector(':scope > g');
         if(art?.hasAttribute('transform'))this.view.root.setAttribute('transform',art.getAttribute('transform'));
         const sheet=paper&&e.preview.querySelector(':scope > rect');
         e.preview.replaceChildren(...(sheet?[sheet]:[]),this.view.root);
       }
-      const {results,shapes}=this.view.draw({time:this.time,mic:this.volume(dt)});
+      const sliders=new Map(this.controls.map(n=>[n.id,n.values.value]));
+      const {results,shapes}=this.view.draw({time:this.time,mic:this.volume(dt),sliders});
       e.evaluated=results;
       e.find('.gn-error').hidden=true;
       e.find('.gn-stats').textContent=shapes.length+' 図形';

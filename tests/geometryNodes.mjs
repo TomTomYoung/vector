@@ -558,6 +558,35 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     action('pins');assert(!q('.gn-original'),'back to the projected assembly');
     action('cancel');
   });
+  await check('Standard trace stays editable at camera stops and after a document round trip',async()=>{
+    await start();click('#nodes-btn');preset('orbitTrace');
+    const dial=(id,x)=>{
+      const select=q('.gn-dials select');select.value=id;select.dispatchEvent(new w.Event('change'));
+      const input=q('.gn-dials input');input.value=x;
+      for(const name of ['input','change'])input.dispatchEvent(new w.Event(name,{bubbles:true}));
+    };
+    const shape=()=>[...doc.querySelectorAll('.gn-paper path')].map(p=>p.getAttribute('d')).join('');
+    const original=shape();
+    assert(paths()===593&&!q('.gn-paper image'),'only editable curves');
+    dial('azimuth',130);const rear=shape();
+    dial('azimuth',180);assert(shape()!==rear&&shape()!==original,'rear interpolation');
+    dial('azimuth',20);assert(shape()===original,'standard pose');
+    action('apply');await tick();
+    w.DrawingDocument.open(w.DrawingDocument.serialize());
+    const g=graph();
+    assert(g.groups.some(k=>k.id==='d20Near')&&!output().querySelector('image,script'),'editable artwork');
+    w.selectTool.selectObject(output());w.toolPropertiesPanel.updatePanel();click('[data-edit-nodes]');
+    assert(shape()===original,'same drawing after reopening');
+    for(const id of ['portraits','drawing20','d20Near'])click('[data-id='+id+'] .gn-open');
+    click('[data-id=d20p29] .gn-handle');action('pins');
+    assert(q('.gn-original path')&&q('.gn-handles circle'),'eye from the reference frame');
+    action('pins');action('cancel');
+    await start();click('#nodes-btn');preset('orbitBoxing2');
+    assert(paths()===613,'rig with the new artwork');
+    dial('showRig',1);assert(paths()===15,'unchanged rig');
+    dial('showRig',0);dial('azimuth',103);assert(paths()===613,'composited output');
+    action('cancel');
+  });
   await check('Boxing shares joint artwork, updates matrices and reopens at the selected punch',async()=>{
     await start();click('#nodes-btn');preset('boxing');
     const seek=t=>{
