@@ -204,7 +204,7 @@ class GeometryNodes {
     for(const c of categories)this.category.add(new Option(c,c));
     const examples=this.find('#gn-examples');
     for(const [label,keys] of [
-      ['3D素体と視点',['orbitBoxing','orbitArm']],
+      ['3D素体と視点',['orbitTrace','orbitBoxing2','orbitBoxing','orbitArm']],
       ['時間と動き',['boxing','portrait2v3','timeDemo']],
       ['光と線・着色の逆算',['relitPortrait','relitInk','orbitalInk','inkExposure','paintStudy']],
       ['筆圧と立体照明',['litPortrait','litStudio','litCells','inkSamples']],
@@ -253,7 +253,7 @@ class GeometryNodes {
     this.find('.gn-portrait').replaceChildren();
     this.regions=this.graph.nodes.some(n=>n.type==='pathLayer')&&!this.studio;this.handles.reset();
     this.grouping.reset();this.root.showModal();this.rebuild();this.fit();
-    if(!graph&&['boxing','orbitBoxing','orbitArm','portrait2v3'].includes(start)&&new URLSearchParams(location.search).get('stage')==='1')this.playback.stage(true);
+    if(!graph&&['boxing','orbitTrace','orbitBoxing2','orbitBoxing','orbitArm','portrait2v3'].includes(start)&&new URLSearchParams(location.search).get('stage')==='1')this.playback.stage(true);
     if(!graph)this.playback.autoplay();
     if(warning)this.notice('選択図形を読み込めません。'+warning);
     if(!this.studio&&!this.regions)this.board.focus({preventScroll:true});

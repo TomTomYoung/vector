@@ -92,3 +92,44 @@ test('Depth sorting preserves entire runs, independent of number of strokes in a
   assert.equal(sorted[0][wrappers][0],sorted[1][wrappers][0]);
   assert.deepEqual(node('viewSwitch',{axis:'cycle',from:150,to:-150,a:front,b:back,view:view({yaw:-169})}),front);
 });
+
+test('Standard portrait registers the pencilled chin, both eyes and flyaway tips on a 366 unit crop',()=>{
+  const g=exampleGraph('orbitTrace',{x:0,y:0,width:366,height:366});
+  const {results}=evaluateGraph(g),sheet=results.get('sheet20');
+  assert.equal(results.get('headView')[0].yaw,20);
+  assert.deepEqual(results.get('features'),sheet);
+  // Independent reference locations in the source crop, in pixels. Follow
+  // the actual SVG parent matrices so an incorrect center or roll also fails.
+  const landmarks=[
+    ['d20p4',0,152,325],['d20p4',4,248,286],
+    ['d20p18',0,145,218],['d20p18',4,98,195],
+    ['d20p29',0,199,231],['d20p29',4,258,230],
+    ['d20p70',0,219,31],['d20p70',4,123,41]
+  ];
+  const transforms=results.get('headInk')[0][wrappers].map(w=>w.matrix).reverse();
+  for(const [id,i,x,y] of landmarks){
+    const source=results.get(id)[0],path=results.get('headInk').find(s=>s.points===source.points);
+    assert(path,id+' should reach the final drawing');
+    const p=transforms.reduce(({x,y},[a,b,c,d,e,f])=>({x:a*x+c*y+e,y:b*x+d*y+f}),path.points[i]);
+    assert(Math.hypot(x-p.x,y-p.y)<.02,id+' anchor '+i+' at '+p.x+','+p.y);
+  }
+});
+test('A slider reuses the eight source drawings, changes the nape beyond 116° and closes the turn',()=>{
+  for(const name of ['orbitTrace','orbitBoxing2']){
+    const g=exampleGraph(name);
+    assert(!g.nodes.some(n=>['portrait','snapshot','pathLayer','bangs'].includes(n.type)));
+    assert(Buffer.byteLength(JSON.stringify(g))<1024000);
+    const frame=frameEvaluator(g),at=a=>frame({sliders:new Map([['azimuth',a]])}).results;
+    const reference=frame().results,front=at(0),side=at(90),rear=at(125),back=at(180);
+    assert.deepEqual(front.get('faces7').map(k=>k.angle),[0,20,38,66,90,114,145,180]);
+    assert.equal(front.get('faces7'),side.get('faces7'));
+    assert.notDeepEqual(front.get('features'),side.get('features'));
+    assert.notDeepEqual(back.get('features'),rear.get('features'));
+    assert.deepEqual(front.get('headInk'),at(360).get('headInk'));
+    assert.deepEqual(reference.get('headInk'),frame().results.get('headInk'));
+    assert.throws(()=>at(NaN));
+    assert.deepEqual(frame().results.get('headInk'),reference.get('headInk'));
+    for(const n of g.nodes.filter(n=>nodeTypes[n.type].output==='frame3'))
+      assert.deepEqual(side.get(n.id),rear.get(n.id));
+  }
+});
