@@ -9,7 +9,7 @@ import {fieldExample,fieldExamples} from './fieldExamples.js';
 import {inkExample,inkExamples} from './inkExamples.js';
 // Sample drawings are recipes, not node types. This module only assembles
 // editable input values and wires; none of it is used to evaluate a saved graph.
-export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',orbitTrace:'アルちゃん・標準原画の360°トレース',orbitBoxing2:'アルちゃんの360°作画 v2',orbitBoxing:'アルちゃんの360°作画',orbitArm:'3Dの機械アーム',boxing:'アルちゃんのシャドーボクシング',timeDemo:'時間で動く振り子',portrait2v3:'人物作例2 v3・動くアルちゃん',portrait2v2:'人物作例2 v2・アルちゃん',portrait2:'人物作例2 v1・夕風',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
+export const drawingExamples={...relightExamples,...lightExamples,...fieldExamples,...inkExamples,inkWave:'筆圧とグラデーション',inkEye:'まぶたの筆圧と瞳の配色',blueInk:'曲線と色面で描く人物',orbitTrace:'アルちゃん・標準原画の360°トレース',orbitBoxing2:'アルちゃんの360°作画 v2.1',orbitBoxing:'アルちゃんの360°作画',orbitArm:'3Dの機械アーム',boxing:'アルちゃんのシャドーボクシング',timeDemo:'時間で動く振り子',portrait2v3:'人物作例2 v3・動くアルちゃん',portrait2v2:'人物作例2 v2・アルちゃん',portrait2:'人物作例2 v1・夕風',irisStudy:'曲線と切り抜き',silkStudy:'曲線と光の帯'};
 export function drawingExample(name,add,cx,cy,width,height){
   if(Object.hasOwn(relightExamples,name))return relightExample(name,add,cx,cy,width,height,drawingExample);
   if(Object.hasOwn(lightExamples,name))return lightExample(name,add,cx,cy,width,height,drawingExample);

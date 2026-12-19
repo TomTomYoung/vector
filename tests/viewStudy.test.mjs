@@ -101,7 +101,7 @@ test('Standard portrait registers the pencilled chin, both eyes and flyaway tips
   // Independent reference locations in the source crop, in pixels. Follow
   // the actual SVG parent matrices so an incorrect center or roll also fails.
   const landmarks=[
-    ['d20p4',0,152,325],['d20p4',4,248,286],
+    ['d20p4',0,152,325],['d20p4',8,248,286],
     ['d20p18',0,145,218],['d20p18',4,98,195],
     ['d20p29',0,199,231],['d20p29',4,258,230],
     ['d20p70',0,219,31],['d20p70',4,123,41]
@@ -114,15 +114,15 @@ test('Standard portrait registers the pencilled chin, both eyes and flyaway tips
     assert(Math.hypot(x-p.x,y-p.y)<.02,id+' anchor '+i+' at '+p.x+','+p.y);
   }
 });
-test('A slider reuses the eight source drawings, changes the nape beyond 116° and closes the turn',()=>{
+test('A slider reuses all fourteen source drawings, changes the nape beyond 116° and closes the turn',()=>{
   for(const name of ['orbitTrace','orbitBoxing2']){
     const g=exampleGraph(name);
     assert(!g.nodes.some(n=>['portrait','snapshot','pathLayer','bangs'].includes(n.type)));
     assert(Buffer.byteLength(JSON.stringify(g))<1024000);
     const frame=frameEvaluator(g),at=a=>frame({sliders:new Map([['azimuth',a]])}).results;
     const reference=frame().results,front=at(0),side=at(90),rear=at(125),back=at(180);
-    assert.deepEqual(front.get('faces7').map(k=>k.angle),[0,20,38,66,90,114,145,180]);
-    assert.equal(front.get('faces7'),side.get('faces7'));
+    assert.deepEqual(front.get('faces13').map(k=>k.angle),[0,20,38,66,90,114,145,180,215,246,270,294,322,340]);
+    assert.equal(front.get('faces13'),side.get('faces13'));
     assert.notDeepEqual(front.get('features'),side.get('features'));
     assert.notDeepEqual(back.get('features'),rear.get('features'));
     assert.deepEqual(front.get('headInk'),at(360).get('headInk'));
@@ -131,5 +131,34 @@ test('A slider reuses the eight source drawings, changes the nape beyond 116° a
     assert.deepEqual(frame().results.get('headInk'),reference.get('headInk'));
     for(const n of g.nodes.filter(n=>nodeTypes[n.type].output==='frame3'))
       assert.deepEqual(side.get(n.id),rear.get(n.id));
+  }
+});
+
+test('The projected contours and handles stay continuous across both front and back',()=>{
+  // The exact 0/360 comparison alone misses a reflection at the boundary.
+  const projected=s=>{
+    const transforms=s[wrappers].map(w=>w.matrix).reverse();
+    return [...s.points,...segmentsOf(s.points).flat()].map(p=>transforms.reduce(
+      ({x,y},[a,b,c,d,e,f])=>({x:a*x+c*y+e,y:b*x+d*y+f}),p));
+  };
+  for(const name of ['orbitTrace','orbitBoxing2']){
+    const frame=frameEvaluator(exampleGraph(name));
+    for(const azimuth of [0,180]){
+      const at=turn=>frame({sliders:new Map([['azimuth',azimuth],['turn',turn]])}).results;
+      // A perspective camera sees a slight offset from the head's center.
+      const turn=at(0).get('headView')[0].yaw-azimuth;
+      const left=at(turn-.001),right=at(turn+.001);
+      assert(left.get('headView')[0].yaw*right.get('headView')[0].yaw<0);
+      const a=left.get('headInk'),b=right.get('headInk');
+      assert.equal(a.length,b.length);
+      let delta=0;
+      for(const [i,s] of a.entries()){
+        const p=projected(s),q=projected(b[i]);
+        near(s.opacity,b[i].opacity,.001);
+        assert.equal(p.length,q.length);
+        for(let j=0;j<p.length;j++)delta=Math.max(delta,Math.hypot(p[j].x-q[j].x,p[j].y-q[j].y));
+      }
+      assert(delta<.1,name+' at '+azimuth+'° moved '+delta+' px');
+    }
   }
 });

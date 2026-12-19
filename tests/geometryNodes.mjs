@@ -570,6 +570,7 @@ export async function checkGeometryNodes({check,assert,w,doc,canvas,fixture,tick
     assert(paths()===593&&!q('.gn-paper image'),'only editable curves');
     dial('azimuth',130);const rear=shape();
     dial('azimuth',180);assert(shape()!==rear&&shape()!==original,'rear interpolation');
+    dial('azimuth',340);assert(shape()!==original,'independent opposite geometry before any SVG transforms');
     dial('azimuth',20);assert(shape()===original,'standard pose');
     action('apply');await tick();
     w.DrawingDocument.open(w.DrawingDocument.serialize());
