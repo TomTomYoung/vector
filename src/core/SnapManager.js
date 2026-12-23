@@ -424,6 +424,20 @@ class SnapManager {
   getEndpoints(element) {
     const points = [];
 
+    if (element.tagName === "g" && element.hasAttribute("data-vector-pins")) {
+      const raw = element.getAttribute("data-vector-pins");
+      if (raw.length > 4096 || getComputedStyle(element).display === "none") return points;
+      try {
+        const matrix = this.canvas.getScreenCTM().inverse().multiply(element.getScreenCTM());
+        for (const pin of Object.values(JSON.parse(raw))) {
+          if (!Array.isArray(pin) || pin.length !== 2 || !pin.every(Number.isFinite)) continue;
+          const {x, y} = new DOMPoint(...pin).matrixTransform(matrix);
+          if (Number.isFinite(x) && Number.isFinite(y)) points.push({x, y});
+        }
+      } catch { /* An SVG imported from outside may have malformed metadata. */ }
+      return points;
+    }
+
     switch (element.tagName) {
       case "line":
         points.push(
