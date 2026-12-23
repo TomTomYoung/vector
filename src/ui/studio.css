@@ -370,3 +370,11 @@ kbd { display: inline-block; background: #fff; font-size: 11px; line-height: 17p
   #tool-hint { min-width: 120px; }
   #current-tool { max-width: 98px; padding-right: 6px; }
 }
+
+#symbols-btn { color:#126660; background:#e9f6f3; }
+#symbols-btn:hover { background:#d1eee9; }
+@media (max-width:1100px) { #symbols-btn span { display:none; } }
+@media (min-width:701px) and (max-width:800px), (min-width:931px) and (max-width:980px) {
+  .app-bar { gap:3px; padding-inline:6px; }
+}
+@media (max-width:380px) { .app-bar .brand { display:none; } }

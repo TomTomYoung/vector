@@ -1,3 +1,4 @@
+import {installSymbols} from './symbols.js';
 import {icon} from './studioIcons.js';
 import {setupTools} from './studioTools.js';
 
@@ -284,4 +285,5 @@ document.addEventListener('DOMContentLoaded', () => {
   const showHint = setupTools(window.toolManager, openPane);
   setupInspector(showHint);
   setupView();
+  installSymbols();
 });

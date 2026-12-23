@@ -187,7 +187,7 @@ export function editableLayer(target){
   const layer=window.layers.find(l=>l.id===window.currentLayerId);
   if(!layer||layer.locked||!layer.visible)throw Error('表示中でロックされていないレイヤーを選択してください。');
 }
-export function applyGraph(canvas,graph,target){
+export function applyGraph(canvas,graph,target,symbol){
   editableLayer(target);
   const text=JSON.stringify(graph);
   if(text.length>graphLimits.bytes)throw Error('保存上限を超えました。入力図形やノードを減らしてください。');
@@ -201,6 +201,14 @@ export function applyGraph(canvas,graph,target){
   else{
     group.setAttribute('data-layer',window.currentLayerId);
     canvas.append(group);
+  }
+  // Free node edits can move any endpoint. Never retain stale snap targets.
+  if(symbol){
+    group.setAttribute('data-vector-symbol',symbol.id);
+    group.setAttribute('data-vector-pins',JSON.stringify(symbol.pins));
+  }else if(target && target.getAttribute(graphAttribute)!==text){
+    group.removeAttribute('data-vector-symbol');
+    group.removeAttribute('data-vector-pins');
   }
   group.setAttribute(graphAttribute,text);
   window.selectTool.selectObject(group);
